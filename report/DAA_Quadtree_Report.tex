@@ -1,0 +1,636 @@
+\documentclass[11pt,a4paper]{article}
+
+% ============================================================================
+% Packages & Document Styling
+% ============================================================================
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{tikz}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+\usepackage{tcolorbox}
+
+\usetikzlibrary{positioning, shapes.geometric, arrows.meta, calc}
+
+% Color Palette matching QuadStudio Web Application
+\definecolor{PrimaryBlue}{HTML}{1D4ED8}
+\definecolor{AccentBlue}{HTML}{2563EB}
+\definecolor{SoftBlue}{HTML}{EFF6FF}
+\definecolor{Emerald}{HTML}{059669}
+\definecolor{SoftEmerald}{HTML}{ECFDF5}
+\definecolor{SlateInk}{HTML}{0F172A}
+\definecolor{SlateMuted}{HTML}{475569}
+\definecolor{BorderGray}{HTML}{CBD5E1}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=PrimaryBlue,
+    citecolor=PrimaryBlue,
+    urlcolor=AccentBlue,
+    pdftitle={Adaptive Image Compression via Region Quadtrees: Design and Analysis of Algorithms},
+    pdfauthor={DAA Project Team}
+}
+
+% Header & Footer
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{SlateMuted}{Design \& Analysis of Algorithms (DAA) — Project Report}}
+\fancyhead[R]{\small\textcolor{SlateMuted}{Quadtree Image Compressor}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% Theorem / Proof Environments
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+% Highlighted Math Summary Box
+\newtcolorbox{proofbox}[1]{
+    colback=SoftBlue,
+    colframe=AccentBlue,
+    fonttitle=\bfseries\small,
+    title=#1,
+    boxrule=0.8pt,
+    arc=3pt,
+    left=8pt, right=8pt, top=6pt, bottom=6pt
+}
+
+% ============================================================================
+% Metadata — Customize Names / Course Details Here
+% ============================================================================
+\newcommand{\CourseTitle}{Design and Analysis of Algorithms (CS-XXX)}
+\newcommand{\InstitutionName}{[Your University / Department Name]}
+\newcommand{\StudentNames}{[Student Name 1 (Roll No.)] \quad $\cdot$ \quad [Student Name 2 (Roll No.)]}
+\newcommand{\InstructorName}{[Instructor / Professor Name]}
+
+\begin{document}
+
+% ============================================================================
+% Title Page
+% ============================================================================
+\begin{titlepage}
+    \centering
+    \vspace*{1.2cm}
+    {\large\textsc{\InstitutionName}\par}
+    \vspace{0.35cm}
+    {\normalsize\textcolor{SlateMuted}{\CourseTitle}\par}
+    \vspace{1.8cm}
+
+    \rule{\linewidth}{1.5pt}\\[0.5cm]
+    {\LARGE\bfseries\textcolor{SlateInk}{Adaptive Lossy Image Compression Using Region Quadtrees}\par}
+    \vspace{0.35cm}
+    {\large\textcolor{PrimaryBlue}{Data Structure Design, Divide-and-Conquer Implementation, and Formal Asymptotic Complexity Analysis}\par}
+    \vspace{0.4cm}
+    \rule{\linewidth}{1.5pt}
+
+    \vspace{1.6cm}
+    \begin{tcolorbox}[colback=SoftBlue, colframe=BorderGray, width=0.88\linewidth, arc=4pt, boxrule=0.7pt]
+        \centering
+        \textbf{Application Delivered:} \texttt{QuadStudio} — Interactive Web-Based Quadtree Image Compressor\\[4pt]
+        \textbf{Core Recurrence Analyzed:} $T(n) = 4T\!\left(\dfrac{n}{4}\right) + cn \implies \Theta(n \log n)$\\[4pt]
+        \textbf{Optimization Analyzed:} Summed-Area Table Variant $T_{\text{opt}}(n) = 4T_{\text{opt}}\!\left(\dfrac{n}{4}\right) + c_1 \implies \Theta(n)$\\[4pt]
+        \textbf{Analytical Techniques:} Iteration Method $\cdot$ Substitution Method $\cdot$ Recursion Tree Method
+    \end{tcolorbox}
+
+    \vspace{2.0cm}
+    {\normalsize\textbf{Submitted By:}\\[0.25cm] \StudentNames\par}
+    \vspace{0.9cm}
+    {\normalsize\textbf{Submitted To:}\\[0.25cm] \InstructorName\par}
+
+    \vfill
+    {\normalsize\textcolor{SlateMuted}{\today}\par}
+\end{titlepage}
+
+% ============================================================================
+% Abstract & Table of Contents
+% ============================================================================
+\begin{abstract}
+Digital raster images exhibit substantial \emph{spatial coherence}: large contiguous regions (such as clear skies, backgrounds, or flat surfaces) vary minimally in color, whereas high-frequency details concentrate along edges and textures. Storing every pixel uniformly in a dense 2D array wastes space on homogeneous areas. This report presents the design, implementation, and rigorous algorithmic analysis of \textbf{QuadStudio}, an interactive web application that performs adaptive lossy image compression using the \textbf{Region Quadtree} data structure and a recursive \textbf{Divide-and-Conquer} algorithm. We formally characterize the mathematical properties of the 4-ary Quadtree, detail both the standard direct-scan construction algorithm and an $O(1)$-query \textbf{Summed-Area Table (Integral Image)} optimization, and prove exact tight time complexity bounds via three classical recurrence-solving methodologies: the \textbf{Iteration Method}, the \textbf{Substitution Method} (mathematical induction for both upper $O$ and lower $\Omega$ bounds), and the \textbf{Recursion Tree Method}. Finally, we analyze worst-case and compressed space complexity, introduce a compact preorder binary \texttt{.qtree} bitstream format, and validate theoretical growth curves against empirical measurements across input sizes up to $512 \times 512$ ($n = 262{,}144$ pixels).
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+% ============================================================================
+% Section 1: Introduction
+% ============================================================================
+\section{Introduction}
+
+\subsection{Motivation and Problem Statement}
+An uncompressed 24-bit RGB bitmap of dimensions $N \times N$ stores $3$ bytes per pixel ($R, G, B \in \{0, 1, \dots, 255\}$), requiring $3N^2$ bytes regardless of visual complexity. For example, a $512 \times 512$ image occupies $786{,}432$ bytes ($768\text{ KB}$). Yet real-world imagery is rarely uniformly complex: homogeneous regions occupy large portions of the frame while intricate transitions cluster around object boundaries.
+
+\textbf{Quadtree Image Compression} exploits this spatial redundancy by recursively subdividing an image into four equal square quadrants whenever a region's color dispersion exceeds a user-defined error tolerance $\tau$. Homogeneous blocks terminate early as single leaf nodes storing only one representative mean RGB triple, whereas detailed regions continue subdividing down to fine resolutions (at most $1 \times 1$ pixels).
+
+\subsection{Overview of the \texttt{QuadStudio} Web Application}
+To connect theoretical algorithm analysis with interactive visual experimentation, we engineered \textbf{QuadStudio}, a browser-based application built with HTML5 Canvas and modular ES6 JavaScript (\texttt{app/index.html}). Its key capabilities include:
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{Interactive Compressor Studio:} Supports custom image uploads (PNG/JPG/WebP) and four built-in procedural test scenes, with real-time sliders for Error Threshold ($\tau \in [0, 80]$) and Max Tree Depth ($D_{\max}$), a draggable before/after split wipe, optional quadrant grid overlay, hover-to-inspect leaf metadata, and level-by-level animated construction.
+    \item \textbf{Dual Algorithmic Engines:} Allows live switching between the \emph{Standard Recursive} builder ($\Theta(n \log n)$) and the \emph{Prefix-Sum Summed-Area Table (SAT)} builder ($\Theta(n)$), verifying identical visual reconstructions.
+    \item \textbf{Compact \texttt{.qtree} Binary Codec:} Serializes the Quadtree into a verifiable binary bitstream (\texttt{14}-byte header $+$ $1$-bit preorder topology $+$ $3L$ RGB bytes) and decodes uploaded \texttt{.qtree} files back into pixels with zero reconstruction drift.
+    \item \textbf{Quadtree Inspector \& Complexity Benchmark Lab:} Displays the live top-4-level 4-ary tree, a level-by-level work breakdown table comparing observed operations to theoretical worst-case costs, and an automated worst-case ($\tau = 0$) profiler across $N \in \{16, 32, 64, 128, 256, 512\}$.
+\end{itemize}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\linewidth]{figures/fig0_app_studio.png}
+    \caption{The \texttt{QuadStudio} Compressor Studio compressing \emph{Alpine Dusk} ($512 \times 512$, $\tau = 18$) into $L = 3{,}088$ leaves ($9.6\text{ KB}$ \texttt{.qtree}, $80.34\times$ compression ratio, $26.52\text{ dB}$ PSNR).}
+    \label{fig:app-studio}
+\end{figure}
+
+% ============================================================================
+% Section 2: The Region Quadtree Data Structure
+% ============================================================================
+\section{The Region Quadtree Data Structure}
+
+\subsection{Formal Definition and Geometry}
+Introduced by Finkel and Bentley (1974) and formalized for image representation by Samet (1984), a \textbf{Region Quadtree} is a rooted, ordered \emph{full 4-ary tree} representing a recursive dyadic decomposition of a two-dimensional square domain.
+
+\begin{definition}[Region Quadtree]
+Let $I$ be a square raster image of dimension $N \times N$ where $N = 2^k$ ($k \in \mathbb{Z}_{\ge 0}$), containing $n = N^2 = 4^k$ pixels. A Region Quadtree $\mathcal{Q}$ over $I$ is a tree where every node $v \in \mathcal{Q}$ corresponds to an axis-aligned square sub-region $R(v) = [x, x+s) \times [y, y+s)$ of side length $s = N / 2^{d(v)}$ at depth $d(v) \in \{0, 1, \dots, k\}$, satisfying:
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Leaf Node:} $v$ has $0$ children and approximates all $s^2$ pixels in $R(v)$ with their mean RGB color $(\bar{R}_v, \bar{G}_v, \bar{B}_v)$.
+    \item \textbf{Internal Node:} $v$ has exactly $4$ ordered children $(v_{\mathrm{NW}}, v_{\mathrm{NE}}, v_{\mathrm{SW}}, v_{\mathrm{SE}})$ partitioning $R(v)$ into four disjoint quadrants of side length $s/2$:
+    \begin{align*}
+        R(v_{\mathrm{NW}}) &= [x,\, x+s/2) \times [y,\, y+s/2), &
+        R(v_{\mathrm{NE}}) &= [x+s/2,\, x+s) \times [y,\, y+s/2), \\
+        R(v_{\mathrm{SW}}) &= [x,\, x+s/2) \times [y+s/2,\, y+s), &
+        R(v_{\mathrm{SE}}) &= [x+s/2,\, x+s) \times [y+s/2,\, y+s).
+    \end{align*}
+\end{enumerate}
+\end{definition}
+
+\subsection{Node Representation in Memory}
+Each \texttt{QuadNode} object in \texttt{QuadStudio} encapsulates spatial bounds, statistical summary, and structural links:
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Description} \\
+\midrule
+\texttt{x, y, size} & \texttt{uint16} & Top-left pixel origin $(x,y)$ and square side length $s$ \\
+\texttt{depth} & \texttt{uint8} & Node depth $d \in [0, \log_2 N]$ from root \\
+\texttt{r, g, b} & \texttt{uint8[3]} & Rounded mean RGB color of region $R(v)$ \\
+\texttt{error} & \texttt{float64} & Color Root Mean Squared Error $\mathrm{RMSE}(R(v))$ \\
+\texttt{isLeaf} & \texttt{boolean} & Indicates terminal homogeneous block vs.\ subdivided node \\
+\texttt{children} & \texttt{QuadNode*[4]} & Array $[v_{\mathrm{NW}}, v_{\mathrm{NE}}, v_{\mathrm{SW}}, v_{\mathrm{SE}}]$ or \texttt{null} if leaf \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Fundamental Combinatorial Properties}
+\begin{proposition}[Node--Leaf Relationship in a Full 4-ary Tree]
+\label{prop:node-leaf}
+Let a Region Quadtree $\mathcal{Q}$ contain $I$ internal nodes, $L$ leaf nodes, and $M = I + L$ total nodes. Then:
+\begin{equation}
+    L = 3I + 1, \qquad I = \frac{L - 1}{3}, \qquad M = \frac{4L - 1}{3}.
+\end{equation}
+\end{proposition}
+\begin{proof}
+Every node in $\mathcal{Q}$ except the root has exactly one incoming edge, so the number of edges is $|E| = M - 1$. Simultaneously, each of the $I$ internal nodes has out-degree $4$ and each leaf has out-degree $0$, giving $|E| = 4I$. Equating the two expressions yields $I + L - 1 = 4I \implies L = 3I + 1$. Substituting $I = (L-1)/3$ into $M = I + L$ gives $M = (4L - 1)/3$.
+\end{proof}
+
+\begin{proposition}[Maximum Height and Worst-Case Node Count]
+For an $N \times N$ image with $N = 2^k$ and $n = N^2 = 4^k$ pixels:
+\begin{enumerate}[leftmargin=1.5em]
+    \item The maximum tree height is $h_{\max} = k = \log_2 N = \log_4 n$.
+    \item At full subdivision ($L = n$ single-pixel leaves), the maximum number of nodes is:
+    \begin{equation}
+        M_{\max}(n) = \sum_{i=0}^{\log_4 n} 4^i = \frac{4^{\log_4 n + 1} - 1}{4 - 1} = \frac{4n - 1}{3} = \Theta(n).
+    \end{equation}
+\end{enumerate}
+\end{proposition}
+For example, at $N = 512$ ($n = 262{,}144$, $h_{\max} = 9$), a full worst-case tree contains $M_{\max} = (4 \times 262{,}144 - 1)/3 = 349{,}525$ nodes. Under practical compression ($\tau = 18$ on \emph{Alpine Dusk}), only $L = 3{,}088$ leaves and $M = (4 \times 3{,}088 - 1)/3 = 4{,}117$ nodes are created—a $98.8\%$ reduction in leaf count.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.98\linewidth]{figures/fig1_quadtree_decomposition.png}
+    \caption{Adaptive Quadtree spatial partitioning of \emph{Alpine Dusk} ($512 \times 512$) as the error threshold $\tau$ increases. Smooth sky and lake areas remain large quadrants, while detailed contours subdivide recursively.}
+    \label{fig:decomposition}
+\end{figure}
+
+% ============================================================================
+% Section 3: Algorithm Design & Pseudocode
+% ============================================================================
+\section{Algorithm Design and Implementation}
+
+\subsection{Homogeneity Criterion: Mean RGB and Color RMSE}
+Given a square block $B$ containing $m = s^2$ pixels with channels $C \in \{R, G, B\}$, the mean color $\bar{C}$ and per-channel variance $\sigma_C^2$ are computed using the single-pass algebraic variance identity:
+\begin{equation}
+    \bar{C} = \frac{1}{m}\sum_{p \in B} C(p), \qquad
+    \sigma_C^2 = \frac{1}{m}\sum_{p \in B} \bigl(C(p) - \bar{C}\bigr)^2
+    = \frac{1}{m}\sum_{p \in B} C(p)^2 - \bar{C}^2.
+\end{equation}
+The aggregate block Mean Squared Error (MSE) and Root Mean Squared Error (RMSE) across RGB channels are:
+\begin{equation}
+    \mathrm{MSE}(B) = \frac{\sigma_R^2 + \sigma_G^2 + \sigma_B^2}{3}, \qquad
+    \mathrm{RMSE}(B) = \sqrt{\max\!\bigl(0,\; \mathrm{MSE}(B)\bigr)}.
+\end{equation}
+Using $\frac{1}{m}\sum C^2 - \bar{C}^2$ ensures numerical equivalence between direct scanning and the Summed-Area Table optimization. Note that for $N = 512$, $\sum C^2 \le 512^2 \times 255^2 \approx 1.70 \times 10^{10} \ll 2^{53}$, preserving exact integer accuracy in IEEE-754 double-precision arithmetic.
+
+\subsection{Standard Recursive Quadtree Construction (Divide and Conquer)}
+Algorithm~\ref{alg:standard} outlines the core recursive procedure. At each recursive call covering $m = s^2$ pixels, \textsc{ComputeStatsStandard} iterates over all $s^2$ pixels in $\Theta(m)$ time, checks the stopping criterion ($s = 1$, $d = D_{\max}$, or $\mathrm{RMSE} \le \tau$), and otherwise divides the region into four equal subproblems of size $m/4$.
+
+\begin{algorithm}[htbp]
+\caption{Standard Recursive Quadtree Compression (\textsc{BuildQuadtreeStandard})}
+\label{alg:standard}
+\begin{algorithmic}[1]
+\Require Image buffer $I$ ($N \times N$), origin $(x, y)$, side length $s$, depth $d$, threshold $\tau$, max depth $D_{\max}$
+\Ensure Root \texttt{QuadNode} of compressed sub-region $[x, x+s) \times [y, y+s)$
+\Procedure{BuildQuadtreeStandard}{$I, x, y, s, d, \tau, D_{\max}$}
+    \State $m \gets s \times s$ \Comment{Number of pixels in current subproblem}
+    \State $(\text{sum}_C, \text{sumSq}_C) \gets (0, 0)$ for $C \in \{R, G, B\}$
+    \For{$py \gets y$ \textbf{to} $y + s - 1$} \Comment{Direct scan: $\Theta(s^2) = \Theta(m)$ time}
+        \For{$px \gets x$ \textbf{to} $x + s - 1$}
+            \For{$C \in \{R, G, B\}$}
+                \State $\text{sum}_C \gets \text{sum}_C + I[py][px].C$
+                \State $\text{sumSq}_C \gets \text{sumSq}_C + (I[py][px].C)^2$
+            \EndFor
+        \EndFor
+    \EndFor
+    \State Compute $\bar{C} \gets \text{sum}_C / m$,\; $\sigma_C^2 \gets \text{sumSq}_C / m - \bar{C}^2$,\; $\mathrm{RMSE} \gets \sqrt{(\sigma_R^2+\sigma_G^2+\sigma_B^2)/3}$
+    \State $v \gets \text{new QuadNode}(x, y, s, d, \text{round}(\bar{R}), \text{round}(\bar{G}), \text{round}(\bar{B}), \mathrm{RMSE})$
+    \If{$s = 1$ \textbf{or} $d \ge D_{\max}$ \textbf{or} $\mathrm{RMSE} \le \tau$}
+        \State $v.\text{isLeaf} \gets \textbf{true}$;\quad \Return $v$ \Comment{Base case: homogeneous leaf}
+    \EndIf
+    \State $v.\text{isLeaf} \gets \textbf{false}$;\quad $h \gets s / 2$
+    \State $v.\text{children}[0] \gets \Call{BuildQuadtreeStandard}{I, x, y, h, d+1, \tau, D_{\max}}$ \Comment{NW}
+    \State $v.\text{children}[1] \gets \Call{BuildQuadtreeStandard}{I, x+h, y, h, d+1, \tau, D_{\max}}$ \Comment{NE}
+    \State $v.\text{children}[2] \gets \Call{BuildQuadtreeStandard}{I, x, y+h, h, d+1, \tau, D_{\max}}$ \Comment{SW}
+    \State $v.\text{children}[3] \gets \Call{BuildQuadtreeStandard}{I, x+h, y+h, h, d+1, \tau, D_{\max}}$ \Comment{SE}
+    \State \Return $v$
+\EndProcedure
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Optimization: Summed-Area Table (2D Prefix Sums)}
+In Algorithm~\ref{alg:standard}, pixels belonging to deep leaves are re-scanned at every ancestor level—up to $\log_4 n + 1$ times. We eliminate redundant scans by precomputing six 2D \textbf{Summed-Area Tables (SAT)} (integral images) $P_C, P_{C^2}$ of dimension $(N+1) \times (N+1)$ in a single $\Theta(n)$ pass:
+\begin{equation}
+    P_f[y][x] = f(x-1, y-1) + P_f[y-1][x] + P_f[y][x-1] - P_f[y-1][x-1],
+\end{equation}
+for $f \in \{R, G, B, R^2, G^2, B^2\}$. Thereafter, the exact sum over any square quadrant $(x, y, s)$ is evaluated in \textbf{$O(1)$ time} using four array lookups (inclusion--exclusion):
+\begin{equation}
+    S_f(x, y, s) = P_f[y+s][x+s] - P_f[y][x+s] - P_f[y+s][x] + P_f[y][x].
+\end{equation}
+
+\subsection{Reconstruction, Quality Metric, and Binary \texttt{.qtree} Serialization}
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{Decompression (Rendering):} A single DFS traversal visits every leaf $v$ and fills $R(v)$ with $(\bar{R}_v, \bar{G}_v, \bar{B}_v)$. Because leaf regions partition the $n$ pixels disjointly, rendering takes exact $\Theta(n)$ time.
+    \item \textbf{Quality Evaluation (PSNR):} Given original image $I$ and reconstructed image $\hat{I}$,
+    \begin{equation}
+        \mathrm{MSE}_{\text{global}} = \frac{1}{3n}\sum_{p=1}^{n}\sum_{C \in \{R,G,B\}} \bigl(I_C(p) - \hat{I}_C(p)\bigr)^2, \qquad
+        \mathrm{PSNR} = 10\log_{10}\!\left(\frac{255^2}{\mathrm{MSE}_{\text{global}}}\right)\text{ dB}.
+    \end{equation}
+    \item \textbf{Compact Binary \texttt{.qtree} Format:} Rather than storing explicit pointers or $(x,y,s)$ coordinates (which can be deduced deterministically from recursion depth and child index), we write a $14$-byte header (\texttt{QTRE}, $N$, $M$, $L$), a bit-packed preorder topology stream ($1$ bit per node: \texttt{0} = internal, \texttt{1} = leaf), and $3L$ bytes of leaf RGB values:
+    \begin{equation}
+        \mathrm{Size}_{\text{qtree}} = 14 + \left\lceil\frac{M}{8}\right\rceil + 3L \text{ bytes}, \qquad
+        \mathrm{Compression\ Ratio} = \frac{3n}{\mathrm{Size}_{\text{qtree}}}.
+    \end{equation}
+\end{itemize}
+
+% ============================================================================
+% Section 4: Recurrence Relation Formulation
+% ============================================================================
+\section{Recurrence Relation Formulation}
+
+Let $n = N^2 = 4^k$ denote the total number of pixels in the input image. We analyze the running time $T(n)$ of \textsc{BuildQuadtreeStandard} as a function of $n$:
+
+\begin{itemize}[leftmargin=1.4em]
+    \item \textbf{Worst Case ($\tau = 0$, $D_{\max} = \log_2 N$, full entropy):} No internal region satisfies $\mathrm{RMSE} \le 0$ until single-pixel leaves ($s = 1$, $m = 1$) are reached. At the current node of $n$ pixels, scanning all pixels requires $cn$ primitive operations ($c > 0$), followed by $4$ recursive calls on quadrants of $n/4$ pixels each:
+    \begin{equation}
+        \label{eq:std-recurrence}
+        T(n) =
+        \begin{cases}
+            c_0, & n = 1, \\[4pt]
+            4T\!\left(\dfrac{n}{4}\right) + cn, & n > 1,
+        \end{cases}
+    \end{equation}
+    where $c_0 > 0$ represents the constant work for creating a $1 \times 1$ leaf node.
+
+    \item \textbf{Best Case (Solid uniform image, $\mathrm{RMSE}(\text{root}) \le \tau$):} The root scan finishes in $cn$ time and terminates immediately without recursing:
+    \begin{equation}
+        T_{\text{best}}(n) = cn + c_0 = \Theta(n).
+    \end{equation}
+
+    \item \textbf{Optimized SAT Variant Worst Case:} After $\Theta(n)$ preprocessing ($T_{\text{pre}}(n) = c_p n$), each node evaluates six 4-corner prefix lookups in constant time $c_1 > 0$, yielding:
+    \begin{equation}
+        \label{eq:sat-recurrence}
+        T_{\text{opt}}(n) =
+        \begin{cases}
+            c_0, & n = 1, \\[4pt]
+            4T_{\text{opt}}\!\left(\dfrac{n}{4}\right) + c_1, & n > 1.
+        \end{cases}
+    \end{equation}
+\end{itemize}
+
+% ============================================================================
+% Section 5: Time Complexity Analysis (Three Techniques)
+% ============================================================================
+\section{Formal Time Complexity Analysis via Three Techniques}
+We now rigorously solve the primary recurrence~\eqref{eq:std-recurrence} ($T(n) = 4T(n/4) + cn$) using all three analytical methods required in Design and Analysis of Algorithms—\textbf{Iteration}, \textbf{Substitution}, and \textbf{Recursion Tree}—and verify the optimized SAT recurrence~\eqref{eq:sat-recurrence} alongside each technique.
+
+% ----------------------------------------------------------------------------
+\subsection{Technique 1: Iteration (Unrolling / Expansion) Method}
+In the iteration method, we repeatedly expand the recurrence term on the right-hand side by substituting the recurrence into itself until a clear pattern emerges at step $i$, then solve for the stopping value of $i$ that reaches the base case $T(1) = c_0$.
+
+\subsubsection*{Analysis of Standard Quadtree: $T(n) = 4T(n/4) + cn$}
+Starting from Eq.~\eqref{eq:std-recurrence} for $n = 4^k$:
+\begin{align}
+    T(n) &= 4T\!\left(\frac{n}{4}\right) + cn \nonumber \\
+         &= 4\left[4T\!\left(\frac{n}{4^2}\right) + c\left(\frac{n}{4}\right)\right] + cn
+          = 4^2 T\!\left(\frac{n}{4^2}\right) + 2cn \nonumber \\
+         &= 4^2\left[4T\!\left(\frac{n}{4^3}\right) + c\left(\frac{n}{4^2}\right)\right] + 2cn
+          = 4^3 T\!\left(\frac{n}{4^3}\right) + 3cn.
+\end{align}
+By inspection (formally verifiable by induction on $i$), after $i$ iterations of unrolling:
+\begin{equation}
+    T(n) = 4^i T\!\left(\frac{n}{4^i}\right) + i \cdot cn.
+\end{equation}
+The expansion terminates at the base case $T(1) = c_0$ when the subproblem size equals $1$:
+\begin{equation}
+    \frac{n}{4^i} = 1 \iff 4^i = n \iff i = \log_4 n.
+\end{equation}
+Substituting $i = \log_4 n$ and $4^{\log_4 n} = n$ back into the general expression:
+\begin{align}
+    T(n) &= 4^{\log_4 n} T(1) + (\log_4 n) \cdot cn \nonumber \\
+         &= c_0 n + c\,n\log_4 n \nonumber \\
+         &= c_0 n + \frac{c}{2}\,n\log_2 n = \Theta(n \log n).
+\end{align}
+
+\subsubsection*{Comparison: Iteration Method for SAT Variant $T_{\text{opt}}(n) = 4T_{\text{opt}}(n/4) + c_1$}
+Expanding Eq.~\eqref{eq:sat-recurrence} analogously:
+\begin{align}
+    T_{\text{opt}}(n) &= 4T_{\text{opt}}\!\left(\frac{n}{4}\right) + c_1 \nonumber \\
+                      &= 4^2 T_{\text{opt}}\!\left(\frac{n}{4^2}\right) + 4c_1 + c_1 \nonumber \\
+                      &= 4^i T_{\text{opt}}\!\left(\frac{n}{4^i}\right) + c_1 \sum_{j=0}^{i-1} 4^j.
+\end{align}
+Setting $i = \log_4 n$ and evaluating the finite geometric series $\sum_{j=0}^{k-1} 4^j = \frac{4^k - 1}{3}$:
+\begin{equation}
+    T_{\text{opt}}(n) = c_0 n + c_1 \frac{n - 1}{3} = \left(c_0 + \frac{c_1}{3}\right)n - \frac{c_1}{3} = \Theta(n).
+\end{equation}
+Adding the $\Theta(n)$ prefix-sum build step yields total optimized time $T_{\text{total}}(n) = \Theta(n)$.
+
+\begin{proofbox}{Result (Iteration Method)}
+Standard Recursive Quadtree: $T(n) = c\,n\log_4 n + c_0 n = \mathbf{\Theta(n \log n)}$. \quad
+SAT Variant: $T_{\text{total}}(n) = \mathbf{\Theta(n)}$.
+\end{proofbox}
+
+% ----------------------------------------------------------------------------
+\subsection{Technique 2: Substitution Method (Mathematical Induction)}
+The substitution method consists of two steps: (1) formulate an asymptotic hypothesis for the bound, and (2) prove that the hypothesis holds for all valid $n \ge n_0$ via strong mathematical induction, explicitly determining the constants $d, d' > 0$. To establish a tight $\Theta(n \log n)$ bound, we prove \emph{both} the upper bound $O(n \log_4 n)$ and the lower bound $\Omega(n \log_4 n)$.
+
+\subsubsection*{Part A: Upper Bound — Proof that $T(n) = O(n \log n)$}
+\begin{theorem}
+For the recurrence $T(n) = 4T(n/4) + cn$ with $T(1) = c_0$ ($c, c_0 > 0$), there exist positive constants $d$ and $n_0$ such that $T(n) \le d\,n\log_4 n$ for all powers of $4$ with $n \ge n_0$.
+\end{theorem}
+\begin{proof}
+\textbf{Note on the Base Case:} At $n = 1$, $d \cdot 1 \log_4 1 = 0 < c_0$, so the inequality cannot hold at $n = 1$. Following standard asymptotic convention (Cormen et al., CLRS), we shift the inductive base case to $n_0 = 4$.
+
+\medskip
+\noindent\textbf{Base Case ($n = 4$):}
+From Eq.~\eqref{eq:std-recurrence},
+\[
+    T(4) = 4T(1) + 4c = 4(c_0 + c).
+\]
+Our claim requires $T(4) \le d \cdot 4\log_4 4 = 4d$, which is satisfied whenever
+\begin{equation}
+    \label{eq:sub-base}
+    d \ge c_0 + c.
+\end{equation}
+
+\noindent\textbf{Inductive Hypothesis:}
+Assume that for a given power of $4$ with $n \ge 16$, the bound holds for the smaller subproblem $m = n/4 \ge 4$:
+\begin{equation}
+    T\!\left(\frac{n}{4}\right) \le d\left(\frac{n}{4}\right)\log_4\!\left(\frac{n}{4}\right).
+\end{equation}
+
+\noindent\textbf{Inductive Step:}
+Substituting the inductive hypothesis into $T(n) = 4T(n/4) + cn$:
+\begin{align}
+    T(n) &= 4T\!\left(\frac{n}{4}\right) + cn \nonumber \\
+         &\le 4\left[d\left(\frac{n}{4}\right)\log_4\!\left(\frac{n}{4}\right)\right] + cn \nonumber \\
+         &= d\,n(\log_4 n - \log_4 4) + cn \nonumber \\
+         &= d\,n\log_4 n - d\,n + cn \nonumber \\
+         &= d\,n\log_4 n - (d - c)n \nonumber \\
+         &\le d\,n\log_4 n, \qquad \text{provided } d \ge c.
+\end{align}
+Choosing $d = c_0 + c$ satisfies both the base case condition ($d \ge c_0 + c$) and the inductive step condition ($d \ge c$, since $c_0 > 0$). By mathematical induction, $T(n) \le (c_0 + c)\,n\log_4 n$ for all $n \ge 4$, proving $T(n) = O(n \log n)$.
+\end{proof}
+
+\subsubsection*{Part B: Lower Bound — Proof that $T(n) = \Omega(n \log n)$}
+\begin{theorem}
+There exist positive constants $d'$ and $n_0$ such that $T(n) \ge d'\,n\log_4 n$ for all powers of $4$ with $n \ge n_0$.
+\end{theorem}
+\begin{proof}
+\textbf{Base Case ($n = 4$):} $T(4) = 4(c_0 + c) \ge 4d'\log_4 4 = 4d'$ holds whenever $d' \le c_0 + c$.
+
+\medskip
+\noindent\textbf{Inductive Hypothesis:} Assume $T(n/4) \ge d'(n/4)\log_4(n/4)$ for $n/4 \ge 4$.
+
+\medskip
+\noindent\textbf{Inductive Step:}
+\begin{align}
+    T(n) &= 4T\!\left(\frac{n}{4}\right) + cn \nonumber \\
+         &\ge 4\left[d'\left(\frac{n}{4}\right)\log_4\!\left(\frac{n}{4}\right)\right] + cn \nonumber \\
+         &= d'\,n(\log_4 n - 1) + cn \nonumber \\
+         &= d'\,n\log_4 n + (c - d')n \nonumber \\
+         &\ge d'\,n\log_4 n, \qquad \text{provided } 0 < d' \le c.
+\end{align}
+Selecting $d' = c > 0$ satisfies both $d' \le c$ and $d' \le c_0 + c$. Hence $T(n) = \Omega(n \log n)$. Combining Parts A and B establishes the exact tight bound $T(n) = \Theta(n \log n)$.
+\end{proof}
+
+\subsubsection*{Comparison: Subtracting a Lower-Order Term for SAT $T_{\text{opt}}(n) = 4T_{\text{opt}}(n/4) + c_1$}
+A naive upper-bound guess $T_{\text{opt}}(n) \le d n$ fails during induction because $4(d\cdot n/4) + c_1 = dn + c_1 \not\le dn$. Strengthening the inductive hypothesis by subtracting a constant lower-order term $b > 0$, i.e., $T_{\text{opt}}(n) \le d n - b$, resolves the obstruction cleanly:
+\begin{align}
+    T_{\text{opt}}(n) &\le 4\!\left(d\frac{n}{4} - b\right) + c_1 = dn - 4b + c_1 = (dn - b) - (3b - c_1) \le dn - b,
+\end{align}
+which holds for $b \ge c_1 / 3$ and base case $T_{\text{opt}}(1) = c_0 \le d - b \implies d \ge c_0 + c_1 / 3$. Combined with the trivial lower bound $T_{\text{opt}}(n) \ge c_0 n$, this proves $T_{\text{opt}}(n) = \Theta(n)$.
+
+\begin{proofbox}{Result (Substitution Method)}
+Inductive upper bound ($d = c_0 + c$) and lower bound ($d' = c$) jointly prove $T(n) = \mathbf{\Theta(n \log n)}$. Strengthening to $dn - b$ proves $T_{\text{opt}}(n) = \mathbf{\Theta(n)}$.
+\end{proofbox}
+
+% ----------------------------------------------------------------------------
+\subsection{Technique 3: Recursion Tree Method}
+The recursion tree method visualizes each recursive invocation as a tree node labeled with its \emph{non-recursive} local work, enabling direct level-by-level summation of costs.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.96\linewidth]{figures/fig2_recursion_tree.png}
+    \caption{Recursion tree for the standard Quadtree recurrence $T(n) = 4T(n/4) + cn$. Every internal level $i \in \{0, 1, \dots, \log_4 n - 1\}$ contributes an identical total work of $cn$, while the leaf level $h = \log_4 n$ contributes $c_0 n$.}
+    \label{fig:recursion-tree}
+\end{figure}
+
+\subsubsection*{Level-by-Level Cost Analysis}
+Table~\ref{tab:rtree-levels} summarizes the branching structure and work at every depth $i$ of the recursion tree for $T(n) = 4T(n/4) + cn$:
+
+\begin{table}[htbp]
+\centering
+\caption{Recursion Tree Level-by-Level Work Decomposition for $T(n) = 4T(n/4) + cn$.}
+\label{tab:rtree-levels}
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+\textbf{Depth ($i$)} & \textbf{Active Nodes} & \textbf{Subproblem Size} & \textbf{Work per Node} & \textbf{Total Level Cost} \\
+\midrule
+$0$ & $4^0 = 1$ & $n$ & $c \cdot n$ & $1 \cdot cn = cn$ \\
+$1$ & $4^1 = 4$ & $n / 4$ & $c \cdot (n/4)$ & $4 \cdot c(n/4) = cn$ \\
+$2$ & $4^2 = 16$ & $n / 16$ & $c \cdot (n/16)$ & $16 \cdot c(n/16) = cn$ \\
+$\vdots$ & $\vdots$ & $\vdots$ & $\vdots$ & $\vdots$ \\
+$i$ & $4^i$ & $n / 4^i$ & $c \cdot (n / 4^i)$ & $4^i \cdot c(n / 4^i) = cn$ \\
+$\vdots$ & $\vdots$ & $\vdots$ & $\vdots$ & $\vdots$ \\
+$h = \log_4 n$ (Leaves) & $4^{\log_4 n} = n$ & $1$ & $T(1) = c_0$ & $n \cdot c_0 = c_0 n$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection*{Height, Leaf Count, and Total Summation}
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Tree Height ($h$):} The subproblem size reaches $1$ when $n / 4^h = 1 \implies h = \log_4 n$. Thus there are exactly $\log_4 n$ internal levels ($i = 0, 1, \dots, \log_4 n - 1$) plus $1$ leaf level ($i = \log_4 n$).
+    \item \textbf{Total Internal Work:} Every internal level sums to exactly $cn$:
+    \[
+        W_{\text{internal}} = \sum_{i=0}^{\log_4 n - 1} 4^i \cdot c\!\left(\frac{n}{4^i}\right) = \sum_{i=0}^{\log_4 n - 1} cn = c\,n\log_4 n.
+    \]
+    \item \textbf{Total Leaf Work:} At level $h = \log_4 n$, there are $4^{\log_4 n} = n$ leaves each costing $c_0$, giving $W_{\text{leaves}} = c_0 n$.
+    \item \textbf{Combined Cost:}
+    \begin{equation}
+        T(n) = W_{\text{internal}} + W_{\text{leaves}} = c\,n\log_4 n + c_0 n = \Theta(n \log n).
+    \end{equation}
+\end{enumerate}
+
+For the SAT variant ($T_{\text{opt}}(n) = 4T_{\text{opt}}(n/4) + c_1$), level $i$ incurs $4^i c_1$, forming a geometrically increasing sequence dominated by the leaf level:
+\begin{equation}
+    T_{\text{opt}}(n) = \sum_{i=0}^{\log_4 n - 1} 4^i c_1 + c_0 n = c_1\frac{n - 1}{3} + c_0 n = \Theta(n).
+\end{equation}
+
+\begin{proofbox}{Result (Recursion Tree Method)}
+Uniform level work $cn$ across $\log_4 n$ internal levels plus $c_0 n$ leaf work yields $T(n) = \mathbf{\Theta(n \log n)}$. Geometrically growing level work $4^i c_1$ in the SAT tree yields $T_{\text{opt}}(n) = \mathbf{\Theta(n)}$.
+\end{proofbox}
+
+% ============================================================================
+% Section 6: Space Complexity Analysis
+% ============================================================================
+\section{Space Complexity Analysis}
+
+Total memory usage during compression comprises four distinct components:
+
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Input and Output Image Buffers:} Storing the $N \times N$ RGBA bitmap requires $4n$ bytes $= \Theta(n)$.
+    \item \textbf{Quadtree Node Storage:} By Proposition~\ref{prop:node-leaf}, a Quadtree with $L$ leaves contains $M = (4L - 1)/3$ nodes.
+    \begin{itemize}
+        \item \emph{Worst Case ($\tau = 0$, $L = n$):} $M_{\max} = (4n - 1)/3 = \Theta(n)$.
+        \item \emph{Adaptive Compressed Case ($\tau > 0$):} $M = \Theta(L)$, where typically $L \ll n$ (e.g., $L = 3{,}088$ vs.\ $n = 262{,}144$, saving $>98\%$ storage).
+    \end{itemize}
+    \item \textbf{Recursion Call Stack (Auxiliary DFS Space):} Because \textsc{BuildQuadtreeStandard} performs a depth-first traversal, at most one stack frame per recursion level is live simultaneously. The maximum stack depth is:
+    \begin{equation}
+        S_{\text{stack}}(n) = h_{\max} + 1 = \log_4 n + 1 = O(\log n).
+    \end{equation}
+    \item \textbf{Summed-Area Table Space Trade-Off (SAT Mode Only):} Precomputing three 32-bit unsigned integer tables ($R, G, B$) and three 64-bit floating-point tables ($R^2, G^2, B^2$) of size $(N+1)^2$ requires $3(4) + 3(8) = 36$ bytes per pixel $\approx 36n$ bytes $= \Theta(n)$. For $N = 512$, this adds $\approx 9.47\text{ MB}$ of transient auxiliary memory to lower asymptotic time from $\Theta(n \log n)$ to $\Theta(n)$.
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\caption{Summary of Asymptotic Time and Space Complexities ($n = N^2$ pixels, $L$ leaves).}
+\label{tab:complexity-summary}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Variant} & \textbf{Worst Time} & \textbf{Best Time} & \textbf{Tree + Auxiliary Space} & \textbf{Stack Space} \\
+\midrule
+Standard Recursive & $\Theta(n \log n)$ & $\Theta(n)$ & $\Theta(n)$ worst / $\Theta(L)$ adaptive & $O(\log n)$ \\
+Summed-Area Table (SAT) & $\Theta(n)$ & $\Theta(n)$ & $\Theta(n)$ SAT + $\Theta(L)$ tree & $O(\log n)$ \\
+Decompression (Render) & $\Theta(n)$ & $\Theta(n)$ & $\Theta(n)$ output buffer & $O(\log n)$ \\
+Point Query (\texttt{findLeaf}) & $O(\log n)$ & $O(1)$ & $O(1)$ iterative & $O(1)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ============================================================================
+% Section 7: Experimental Verification & Evaluation
+% ============================================================================
+\section{Experimental Verification and Results}
+
+\subsection{Worst-Case Complexity Benchmark ($\tau = 0$)}
+Using \texttt{QuadStudio}'s built-in Complexity Benchmark Lab on a deterministic full-entropy synthetic image ($\tau = 0$, $D_{\max} = \log_2 N$), every grid size from $16 \times 16$ through $512 \times 512$ constructed the exact full 4-ary tree of $(4n - 1)/3$ nodes. Table~\ref{tab:bench-data} records exact observed operation counts alongside Figure~\ref{fig:complexity-comp}.
+
+\begin{table}[htbp]
+\centering
+\caption{Empirical Worst-Case Verification ($\tau = 0$) in \texttt{QuadStudio}: Exact Node and Operation Counts.}
+\label{tab:bench-data}
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+\textbf{Grid ($N \times N$)} & \textbf{Pixels ($n$)} & \textbf{Depth ($\log_4 n$)} & \textbf{Nodes $\frac{4n-1}{3}$} & \textbf{Std Ops $n(\log_4 n + 1)$} & \textbf{SAT Ops $\frac{7n-1}{3}$} & \textbf{Op Ratio} \\
+\midrule
+$16 \times 16$   & $256$     & $4$ & $341$     & $1{,}280$     & $597$     & $2.14\times$ \\
+$32 \times 32$   & $1{,}024$ & $5$ & $1{,}365$ & $6{,}144$     & $2{,}389$ & $2.57\times$ \\
+$64 \times 64$   & $4{,}096$ & $6$ & $5{,}461$ & $28{,}672$    & $9{,}557$ & $3.00\times$ \\
+$128 \times 128$ & $16{,}384$ & $7$ & $21{,}845$ & $131{,}072$   & $38{,}229$ & $3.43\times$ \\
+$256 \times 256$ & $65{,}536$ & $8$ & $87{,}381$ & $589{,}824$   & $152{,}917$ & $3.86\times$ \\
+$512 \times 512$ & $262{,}144$ & $9$ & $349{,}525$ & $2{,}621{,}440$ & $611{,}669$ & $4.29\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.98\linewidth]{figures/fig3_complexity_comparison.png}
+    \caption{Empirical validation of worst-case complexity. (a) Total operations confirm super-linear $\Theta(n \log n)$ growth for Standard vs.\ linear $\Theta(n)$ for SAT ($4.29\times$ fewer ops at $512 \times 512$). (b) Normalized operations per pixel $T(n)/n$ grows strictly linearly as $\log_4 n + 1$ for Standard while remaining constant at $\approx 7/3$ for SAT.}
+    \label{fig:complexity-comp}
+\end{figure}
+
+\noindent\textbf{Systems-Level Constant-Factor Observation:} In JavaScript browser runtimes at $N = 512$, despite SAT performing $4.29\times$ fewer mathematical operations, allocating six large integral arrays ($\approx 9.5\text{ MB}$) plus $349{,}525$ heap objects introduces cache-bandwidth and garbage-collection overhead, causing wall-clock crossover to occur at larger image resolutions ($N \ge 1024$) or in compiled C++/Rust implementations where cache-blocked nodes avoid dynamic GC allocation. This directly illustrates the classic distinction between \emph{asymptotic dominance} and \emph{hidden constant factors}.
+
+\subsection{Rate--Distortion and Spatial Adaptivity}
+Figure~\ref{fig:rate-distortion} illustrates the compression--quality trade-off on \emph{Alpine Dusk} ($512 \times 512$). At $\tau = 8$, the image retains $34.7\text{ dB}$ PSNR (visually nearly indistinguishable) while shrinking from $768\text{ KB}$ raw RGB to $18.0\text{ KB}$ ($42.6\times$ compression). At $\tau = 18$, compression reaches $74\text{--}80\times$ ($\sim 10\text{ KB}$) with clear preservation of edges and silhouettes.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.98\linewidth]{figures/fig4_rate_distortion.png}
+    \caption{Rate--distortion performance and adaptive leaf pruning on \emph{Alpine Dusk} ($512 \times 512$). Raising $\tau$ rapidly prunes smooth regions while concentrating leaf budget along high-contrast edges.}
+    \label{fig:rate-distortion}
+\end{figure}
+
+% ============================================================================
+% Section 8: Conclusion & Future Work
+% ============================================================================
+\section{Conclusion and Future Work}
+This project demonstrated how the \textbf{Region Quadtree} unifies geometric data structures, recursive divide-and-conquer algorithm design, and practical media compression within an interactive web studio (\texttt{QuadStudio}). Through three independent mathematical proofs—\textbf{Iteration}, \textbf{Substitution}, and \textbf{Recursion Tree}—we established that direct recursive Quadtree decomposition runs in tight $\Theta(n \log n)$ worst-case time and $\Theta(n)$ worst-case space ($O(\log n)$ call stack), and showed how 2D Summed-Area Tables tighten worst-case construction time to $\Theta(n)$ while exposing a classical time--space and constant-factor trade-off.
+
+Future extensions include entropy coding (Huffman or arithmetic coding) over the preorder \texttt{.qtree} bitstream, perceptual YCbCr chroma-weighted error thresholds, and WebAssembly/SIMD compilation to realize the full theoretical SAT speedup at megapixel resolutions.
+
+% ============================================================================
+% References
+% ============================================================================
+\begin{thebibliography}{9}
+\bibitem{clrs}
+T.~H. Cormen, C.~E. Leiserson, R.~L. Rivest, and C.~Stein,
+\textit{Introduction to Algorithms}, 4th ed. Cambridge, MA: MIT Press, 2022.
+
+\bibitem{finkel1974}
+R.~A. Finkel and J.~L. Bentley,
+``Quad trees: A data structure for retrieval on composite keys,''
+\textit{Acta Informatica}, vol.~4, no.~1, pp.~1--9, 1974.
+
+\bibitem{samet1984}
+H.~Samet,
+``The quadtree and related hierarchical data structures,''
+\textit{ACM Computing Surveys}, vol.~16, no.~2, pp.~187--260, 1984.
+
+\bibitem{crow1984}
+F.~C. Crow,
+``Summed-area tables for texture mapping,''
+\textit{ACM SIGGRAPH Computer Graphics}, vol.~18, no.~3, pp.~207--212, 1984.
+\end{thebibliography}
+
+\end{document}

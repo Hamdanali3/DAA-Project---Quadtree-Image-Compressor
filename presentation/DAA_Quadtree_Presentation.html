@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quadtree Image Compressor — DAA Project Presentation</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+    onload="renderMathInElement(document.body, {
+      delimiters: [
+        { left: '$$', right: '$$', display: true },
+        { left: '$', right: '$', display: false }
+      ],
+      throwOnError: false
+    });"></script>
+  <style>
+    :root {
+      --bg-outer: #0F172A;
+      --slide-bg: #FFFFFF;
+      --ink: #0F172A;
+      --slate: #334155;
+      --muted: #64748B;
+      --blue: #2563EB;
+      --blue-dark: #1E3A8A;
+      --blue-soft: #EFF6FF;
+      --emerald: #059669;
+      --emerald-soft: #ECFDF5;
+      --amber: #D97706;
+      --amber-soft: #FFFBEB;
+      --border: #E2E8F0;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "Cascadia Code", Consolas, ui-monospace, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg-outer);
+      font-family: var(--font-sans);
+      color: var(--ink);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .deck-stage {
+      width: min(96vw, calc(90vh * 16 / 9));
+      aspect-ratio: 16 / 9;
+      position: relative;
+      background: var(--slide-bg);
+      border-radius: 12px;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      padding: 42px 54px 52px;
+      display: none;
+      flex-direction: column;
+      background: var(--slide-bg);
+    }
+
+    .slide.active {
+      display: flex;
+    }
+
+    /* Dark Title / Closing Slides */
+    .slide.dark {
+      background: linear-gradient(135deg, #0F172A 0%, #1E293B 55%, #1E3A8A 100%);
+      color: #F8FAFC;
+    }
+
+    .slide-kicker {
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--blue);
+      margin-bottom: 6px;
+    }
+
+    .slide.dark .slide-kicker { color: #93C5FD; }
+
+    .slide-title {
+      font-size: 1.92rem;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+      line-height: 1.15;
+      margin-bottom: 18px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid var(--border);
+    }
+
+    .slide.dark .slide-title {
+      color: #FFFFFF;
+      border-bottom-color: rgba(148, 163, 184, 0.3);
+    }
+
+    .content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 14px;
+      min-height: 0;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      align-items: center;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .grid-2-wide {
+      display: grid;
+      grid-template-columns: 1.18fr 0.82fr;
+      gap: 24px;
+      align-items: center;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+
+    .card {
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+    }
+
+    .card.blue {
+      background: var(--blue-soft);
+      border-color: #BFDBFE;
+    }
+
+    .card.emerald {
+      background: var(--emerald-soft);
+      border-color: #A7F3D0;
+    }
+
+    .card.amber {
+      background: var(--amber-soft);
+      border-color: #FDE68A;
+    }
+
+    .card h3 {
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--blue-dark);
+      margin-bottom: 8px;
+    }
+
+    .card.emerald h3 { color: #065F46; }
+    .card.amber h3 { color: #92400E; }
+
+    ul.clean {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      font-size: 0.96rem;
+      line-height: 1.45;
+      color: var(--slate);
+    }
+
+    ul.clean li {
+      padding-left: 18px;
+      position: relative;
+    }
+
+    ul.clean li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 8px;
+      width: 7px;
+      height: 7px;
+      border-radius: 2px;
+      background: var(--blue);
+    }
+
+    .math-block {
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--blue);
+      border-radius: 8px;
+      padding: 11px 16px;
+      font-size: 0.96rem;
+    }
+
+    .math-block.emerald {
+      border-left-color: var(--emerald);
+      background: var(--emerald-soft);
+    }
+
+    .code-box {
+      background: #0F172A;
+      color: #E2E8F0;
+      font-family: var(--font-mono);
+      font-size: 0.77rem;
+      line-height: 1.5;
+      padding: 14px 16px;
+      border-radius: 9px;
+      white-space: pre;
+      overflow: hidden;
+    }
+
+    .code-box .kw { color: #93C5FD; font-weight: 600; }
+    .code-box .cm { color: #94A3B8; }
+    .code-box .fn { color: #34D399; }
+
+    .slide-img {
+      width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+    }
+
+    table.s-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+
+    table.s-table th {
+      background: #EFF6FF;
+      color: var(--blue-dark);
+      text-align: left;
+      padding: 7px 10px;
+      border-bottom: 2px solid #93C5FD;
+      font-weight: 700;
+    }
+
+    table.s-table td {
+      padding: 6.5px 10px;
+      border-bottom: 1px solid var(--border);
+      color: var(--slate);
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .pill {
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #E2E8F0;
+    }
+
+    .slide-footer {
+      position: absolute;
+      left: 54px;
+      right: 54px;
+      bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    .slide.dark .slide-footer { color: rgba(226, 232, 240, 0.65); }
+
+    /* Bottom Deck Controls */
+    .controls {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: #CBD5E1;
+      font-size: 0.82rem;
+    }
+
+    .controls button {
+      background: #1E293B;
+      color: #F8FAFC;
+      border: 1px solid #334155;
+      padding: 6px 14px;
+      border-radius: 7px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .controls button:hover { background: #334155; }
+
+    .progress-bar {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 4px;
+      background: var(--blue);
+      transition: width 0.2s ease;
+    }
+
+    /* Print 16:9 PDF export */
+    @media print {
+      @page { size: 13.333in 7.5in; margin: 0; }
+      body { background: #FFFFFF; height: auto; overflow: visible; display: block; }
+      .controls { display: none; }
+      .deck-stage { width: 100%; height: auto; aspect-ratio: auto; box-shadow: none; border-radius: 0; overflow: visible; }
+      .slide { position: relative; display: flex !important; width: 13.333in; height: 7.5in; page-break-after: always; break-after: page; }
+      .progress-bar { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck-stage" id="deck">
+
+    <!-- SLIDE 1: TITLE -->
+    <section class="slide dark active">
+      <div class="content" style="justify-content: center; gap: 18px;">
+        <div class="slide-kicker">Design &amp; Analysis of Algorithms (DAA) &mdash; University Project</div>
+        <h1 style="font-size: 3.1rem; font-weight: 800; line-height: 1.08; letter-spacing: -0.03em; max-width: 82%;">
+          Adaptive Image Compression Using <span style="color: #60A5FA;">Region Quadtrees</span>
+        </h1>
+        <p style="font-size: 1.18rem; color: #CBD5E1; max-width: 74%; line-height: 1.5;">
+          Interactive Web Application (<strong>QuadStudio</strong>), Recursive Divide-and-Conquer Design, and Formal Time Complexity Analysis via Iteration, Substitution &amp; Recursion Tree Methods
+        </p>
+        <div class="pill-row">
+          <span class="pill">Data Structure: Full 4-ary Region Quadtree</span>
+          <span class="pill">Primary: $T(n) = 4T(n/4) + cn = \Theta(n \log n)$</span>
+          <span class="pill">SAT Bonus: $\Theta(n)$</span>
+        </div>
+        <div style="margin-top: 26px; font-size: 0.92rem; color: #94A3B8; display: flex; gap: 36px;">
+          <div><strong style="color:#E2E8F0;">Presented By:</strong> [Student Name 1] &middot; [Student Name 2]</div>
+          <div><strong style="color:#E2E8F0;">Instructor:</strong> [Professor Name]</div>
+        </div>
+      </div>
+      <div class="slide-footer">
+        <span>QuadStudio &mdash; DAA Project</span>
+        <span>Slide 1 / 15</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: AGENDA -->
+    <section class="slide">
+      <div class="slide-kicker">Roadmap</div>
+      <h2 class="slide-title">Presentation Overview</h2>
+      <div class="content">
+        <div class="grid-4">
+          <div class="card blue">
+            <div style="font-size: 1.5rem; font-weight: 800; color: var(--blue); margin-bottom: 6px;">01</div>
+            <h3>Topic &amp; App Intro</h3>
+            <p style="font-size: 0.87rem; color: var(--slate);">Spatial coherence motivation and walkthrough of the <strong>QuadStudio</strong> web application.</p>
+          </div>
+          <div class="card">
+            <div style="font-size: 1.5rem; font-weight: 800; color: var(--ink); margin-bottom: 6px;">02</div>
+            <h3>Quadtree &amp; Algorithm</h3>
+            <p style="font-size: 0.87rem; color: var(--slate);">4-ary tree properties, RMSE split criterion, Divide-and-Conquer pseudocode &amp; <code>.qtree</code> codec.</p>
+          </div>
+          <div class="card emerald">
+            <div style="font-size: 1.5rem; font-weight: 800; color: var(--emerald); margin-bottom: 6px;">03</div>
+            <h3>3-Method Analysis</h3>
+            <p style="font-size: 0.87rem; color: var(--slate);">Step-by-step proofs via <strong>Iteration</strong>, <strong>Substitution ($O, \Omega$)</strong>, and <strong>Recursion Tree</strong>.</p>
+          </div>
+          <div class="card amber">
+            <div style="font-size: 1.5rem; font-weight: 800; color: var(--amber); margin-bottom: 6px;">04</div>
+            <h3>Space &amp; Benchmarks</h3>
+            <p style="font-size: 0.87rem; color: var(--slate);">Space complexity, Prefix-Sum SAT optimization ($\Theta(n)$), empirical verification &amp; live demo.</p>
+          </div>
+        </div>
+        <div class="math-block" style="margin-top: 8px; text-align: center;">
+          <strong>Central Goal:</strong> Bridge theoretical recurrence analysis ($T(n) = 4T(n/4) + cn$) with a live, measurable, visual compression studio.
+        </div>
+      </div>
+      <div class="slide-footer"><span>Quadtree Image Compressor &mdash; DAA</span><span>Slide 2 / 15</span></div>
+    </section>
+
+    <!-- SLIDE 3: TOPIC INTRODUCTION -->
+    <section class="slide">
+      <div class="slide-kicker">01 &middot; Introduction to the Topic</div>
+      <h2 class="slide-title">Why Quadtree Image Compression?</h2>
+      <div class="content">
+        <div class="grid-2">
+          <div>
+            <ul class="clean">
+              <li><strong>Dense Pixel Arrays Waste Space:</strong> A raw $512 \times 512$ 24-bit RGB bitmap stores $3 \times 262{,}144 = \mathbf{768\text{ KB}}$ identically for a blank sky or a busy cityscape.</li>
+              <li><strong>Spatial Coherence:</strong> Neighboring pixels in smooth areas (sky, walls, water) share nearly identical colors, while detail concentrates along edges.</li>
+              <li><strong>Adaptive Resolution:</strong> Instead of uniform blocks, a <strong>Region Quadtree</strong> recursively divides only high-variance squares into 4 quadrants (NW, NE, SW, SE).</li>
+              <li><strong>Result:</strong> Large uniform areas collapse to 1 leaf node (3 RGB bytes), achieving <strong>$20\times\text{--}80\times$</strong> compression while preserving sharp edges.</li>
+            </ul>
+          </div>
+          <div>
+            <img class="slide-img" src="../report/figures/fig1_quadtree_decomposition.png" alt="Quadtree decomposition across thresholds" />
+            <p style="font-size: 0.78rem; color: var(--muted); text-align: center; margin-top: 6px;">
+              Increasing error threshold $\tau$ prunes uniform regions first while preserving fine silhouettes.
+            </p>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Topic Introduction</span><span>Slide 3 / 15</span></div>
+    </section>
+
+    <!-- SLIDE 4: APP INTRODUCTION -->
+    <section class="slide">
+      <div class="slide-kicker">01 &middot; Web Application Introduction</div>
+      <h2 class="slide-title">QuadStudio — Interactive Compressor Workspace</h2>
+      <div class="content">
+        <div class="grid-2-wide">
+          <div>
+            <img class="slide-img" src="../report/figures/fig0_app_studio.png" alt="QuadStudio Compressor Studio" />
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 11px;">
+            <div class="card blue">
+              <h3>Real-Time Compression Controls</h3>
+              <p style="font-size: 0.85rem; color: var(--slate);">Upload any PNG/JPG or test 4 procedural scenes; adjust RMSE threshold $\tau$ and max depth $D_{\max}$ live.</p>
+            </div>
+            <div class="card">
+              <h3>Interactive Visual Inspection</h3>
+              <p style="font-size: 0.85rem; color: var(--slate);">Draggable Original/Compressed split wipe, quadtree grid overlay, hover leaf metadata HUD, and animated level-by-level build.</p>
+            </div>
+            <div class="card emerald">
+              <h3>True Binary <code>.qtree</code> Codec &amp; Dual Modes</h3>
+              <p style="font-size: 0.85rem; color: var(--slate);">Switch live between Standard $\Theta(n \log n)$ and Prefix-Sum SAT $\Theta(n)$; export &amp; re-import compact binary <code>.qtree</code> files.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer"><span>QuadStudio Web App</span><span>Slide 4 / 15</span></div>
+    </section>
+
+    <!-- SLIDE 5: APP INSPECTOR VIEW -->
+    <section class="slide">
+      <div class="slide-kicker">01 &middot; Built-In DAA Inspection Tools</div>
+      <h2 class="slide-title">Live Quadtree &amp; Recursion Cost Inspector</h2>
+      <div class="content">
+        <div class="grid-2-wide">
+          <div>
+            <img class="slide-img" src="../report/figures/fig0_app_tree.png" alt="QuadStudio Tree Inspector" />
+          </div>
+          <div>
+            <ul class="clean">
+              <li><strong>Live 4-ary Topology Canvas:</strong> Visualizes depths $d = 0 \dots 3$ with actual mean RGB fills, distinguishing internal (blue) vs. leaf (emerald) nodes.</li>
+              <li><strong>Level-by-Level Audit Table:</strong> Compares observed active nodes and pixel operations at each depth $i$ against theoretical worst-case $4^i$ and $cn$.</li>
+              <li><strong>Empirical Benchmark Tab:</strong> Automates worst-case ($\tau = 0$) profiling from $16^2$ to $512^2$, plotting live runtime and exact operation counts.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer"><span>QuadStudio Inspector</span><span>Slide 5 / 15</span></div>
+    </section>
+
+    <!-- SLIDE 6: QUADTREE DATA STRUCTURE -->
+    <section class="slide">
+      <div class="slide-kicker">02 &middot; Data Structure</div>
+      <h2 class="slide-title">The Region Quadtree Data Structure</h2>
+      <div class="content">
+        <div class="grid-2">
+          <div style="display: flex; flex-direction: column; gap: 12px;">
+            <div class="card">
+              <h3>Node Structure (<code>QuadNode</code>)</h3>
+              <ul class="clean" style="font-size: 0.88rem; gap: 6px;">
+                <li><strong>Bounds:</strong> <code>(x, y, size)</code> &amp; <code>depth</code> $d \in [0, \log_2 N]$</li>
+                <li><strong>Color &amp; Error:</strong> mean <code>(r, g, b)</code> and block <code>RMSE</code></li>
+                <li><strong>Topology:</strong> <code>isLeaf</code> flag + <code>children[4]</code> = <code>[NW, NE, SW, SE]</code></li>
+              </ul>
+            </div>
+            <div class="math-block">
+              <strong>Full 4-ary Tree Identity:</strong> Since $|E| = M - 1 = 4I$ and $M = I + L$:
+              $$L = 3I + 1, \qquad M = \frac{4L - 1}{3}$$
+            </div>
+            <div class="math-block emerald">
+              <strong>Worst-Case Full Tree ($n = N^2 = 4^k$ pixels):</strong>
+              $$h_{\max} = \log_4 n = \log_2 N, \qquad M_{\max}(n) = \sum_{i=0}^{\log_4 n} 4^i = \frac{4n - 1}{3} = \Theta(n)$$
+            </div>
+          </div>
+          <div class="card" style="text-align: center; padding: 20px;">
+            <h3 style="margin-bottom: 12px;">Dyadic 2D Spatial Subdivision</h3>
+            <svg viewBox="0 0 360 265" style="width: 100%; max-height: 255px;">
+              <!-- Left square split -->
+              <rect x="14" y="20" width="144" height="144" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="2" rx="4"/>
+              <line x1="86" y1="20" x2="86" y2="164" stroke="#2563EB" stroke-width="1.6"/>
+              <line x1="14" y1="92" x2="158" y2="92" stroke="#2563EB" stroke-width="1.6"/>
+              <!-- Subdivide NE -->
+              <rect x="86" y="20" width="72" height="72" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.5"/>
+              <line x1="122" y1="20" x2="122" y2="92" stroke="#2563EB" stroke-width="1.2"/>
+              <line x1="86" y1="56" x2="158" y2="56" stroke="#2563EB" stroke-width="1.2"/>
+              <!-- Labels -->
+              <text x="50" y="61" text-anchor="middle" font-size="13" font-weight="700" fill="#065F46">NW</text>
+              <text x="50" y="133" text-anchor="middle" font-size="13" font-weight="700" fill="#065F46">SW</text>
+              <text x="122" y="133" text-anchor="middle" font-size="13" font-weight="700" fill="#065F46">SE</text>
+              <text x="104" y="42" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1D4ED8">NW</text>
+              <text x="140" y="42" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1D4ED8">NE</text>
+              <text x="104" y="78" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1D4ED8">SW</text>
+              <text x="140" y="78" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1D4ED8">SE</text>
+              <text x="86" y="186" text-anchor="middle" font-size="11" fill="#475569">2D Image Grid (N &times; N)</text>
+
+              <!-- Arrow -->
+              <line x1="168" y1="92" x2="196" y2="92" stroke="#64748B" stroke-width="2"/>
+              <polygon points="196,87 205,92 196,97" fill="#64748B"/>
+
+              <!-- Right Tree -->
+              <circle cx="282" cy="36" r="14" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="2"/>
+              <text x="282" y="40" text-anchor="middle" font-size="10" font-weight="700" fill="#1E3A8A">Root</text>
+              <!-- Level 1 -->
+              <line x1="282" y1="50" x2="225" y2="96" stroke="#94A3B8" stroke-width="1.5"/>
+              <line x1="282" y1="50" x2="263" y2="96" stroke="#94A3B8" stroke-width="1.5"/>
+              <line x1="282" y1="50" x2="301" y2="96" stroke="#94A3B8" stroke-width="1.5"/>
+              <line x1="282" y1="50" x2="339" y2="96" stroke="#94A3B8" stroke-width="1.5"/>
+              <circle cx="225" cy="108" r="12" fill="#ECFDF5" stroke="#059669" stroke-width="2"/>
+              <circle cx="263" cy="108" r="12" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="2"/>
+              <circle cx="301" cy="108" r="12" fill="#ECFDF5" stroke="#059669" stroke-width="2"/>
+              <circle cx="339" cy="108" r="12" fill="#ECFDF5" stroke="#059669" stroke-width="2"/>
+              <text x="225" y="112" text-anchor="middle" font-size="8.5" font-weight="700" fill="#065F46">NW</text>
+              <text x="263" y="112" text-anchor="middle" font-size="8.5" font-weight="700" fill="#1D4ED8">NE</text>
+              <text x="301" y="112" text-anchor="middle" font-size="8.5" font-weight="700" fill="#065F46">SW</text>
+              <text x="339" y="112" text-anchor="middle" font-size="8.5" font-weight="700" fill="#065F46">SE</text>
+              <!-- Level 2 under NE -->
+              <line x1="263" y1="120" x2="227" y2="162" stroke="#94A3B8" stroke-width="1.3"/>
+              <line x1="263" y1="120" x2="251" y2="162" stroke="#94A3B8" stroke-width="1.3"/>
+              <line x1="263" y1="120" x2="275" y2="162" stroke="#94A3B8" stroke-width="1.3"/>
+              <line x1="263" y1="120" x2="299" y2="162" stroke="#94A3B8" stroke-width="1.3"/>
+              <circle cx="227" cy="170" r="8" fill="#ECFDF5" stroke="#059669" stroke-width="1.8"/>
+              <circle cx="251" cy="170" r="8" fill="#ECFDF5" stroke="#059669" stroke-width="1.8"/>
+              <circle cx="275" cy="170" r="8" fill="#ECFDF5" stroke="#059669" stroke-width="1.8"/>
+              <circle cx="299" cy="170" r="8" fill="#ECFDF5" stroke="#059669" stroke-width="1.8"/>
+              <text x="282" y="200" text-anchor="middle" font-size="11" fill="#475569">4-ary Tree (I=2, L=7, M=9)</text>
+
+              <!-- Legend -->
+              <circle cx="105" cy="236" r="6" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.8"/>
+              <text x="116" y="240" font-size="10.5" fill="#334155">Internal (Splits)</text>
+              <circle cx="225" cy="236" r="6" fill="#ECFDF5" stroke="#059669" stroke-width="1.8"/>
+              <text x="236" y="240" font-size="10.5" fill="#334155">Leaf (Mean RGB)</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Quadtree Data Structure</span><span>Slide 6 / 15</span></div>
+    </section>
+
+    <!-- SLIDE 7: ALGORITHM & PSEUDOCODE -->
+    <section class="slide">
+      <div class="slide-kicker">02 &middot; Divide-and-Conquer Algorithm</div>
+      <h2 class="slide-title">Recursive Compression Algorithm &amp; Split Criterion</h2>
+      <div class="content">
+        <div class="grid-2-wide">
+          <div class="code-box"><span class="kw">function</span> <span class="fn">BuildQuadtree</span>(I, x, y, s, d, &tau;, D_max):
+    m &larr; s &times; s                         <span class="cm">// block pixel count</span>
+    <span class="cm">// Direct scan: &Theta;(s&sup2;) = &Theta;(m) time</span>
+    compute mean (R&#772;, G&#772;, B&#772;) and RMSE over [x..x+s, y..y+s]
+    node &larr; <span class="kw">new</span> QuadNode(x, y, s, d, R&#772;, G&#772;, B&#772;, RMSE)
+
+    <span class="cm">// Base case: single pixel, depth cap, or homogeneous</span>
+    <span class="kw">if</span> s == 1 <span class="kw">or</span> d &ge; D_max <span class="kw">or</span> RMSE &le; &tau;:
+        node.isLeaf &larr; <span class="kw">true</span>
+        <span class="kw">return</span> node
+
+    <span class="cm">// Divide into 4 subproblems of size m / 4</span>
+    h &larr; s / 2
+    node.children &larr; [
+        <span class="fn">BuildQuadtree</span>(I, x,     y,     h, d+1, &tau;, D_max),
+        <span class="fn">BuildQuadtree</span>(I, x + h, y,     h, d+1, &tau;, D_max),
+        <span class="fn">BuildQuadtree</span>(I, x,     y + h, h, d+1, &tau;, D_max),
+        <span class="fn">BuildQuadtree</span>(I, x + h, y + h, h, d+1, &tau;, D_max)
+    ]
+    <span class="kw">return</span> node</div>
+          <div style="display: flex; flex-direction: column; gap: 12px;">
+            <div class="math-block">
+              <strong>Single-Pass Color Variance &amp; RMSE:</strong>
+              $$\sigma_C^2 = \frac{1}{m}\sum_{p \in B} C(p)^2 - \bar{C}^2$$
+              $$\mathrm{RMSE}(B) = \sqrt{\frac{\sigma_R^2 + \sigma_G^2 + \sigma_B^2}{3}}$$
+            </div>
+            <div class="card emerald">
+              <h3>Compact Binary <code>.qtree</code> Encoding</h3>
+              <p style="font-size: 0.84rem; color: var(--slate); line-height: 1.5;">
+                Preorder DFS writes <strong>1 bit/node</strong> (<code>0</code>=internal, <code>1</code>=leaf) + <strong>3 bytes/leaf</strong> (RGB):
+                $$\mathrm{Bytes} = 14 + \lceil M/8 \rceil + 3L$$
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Divide-and-Conquer Algorithm</span><span>Slide 7 / 15</span></div>
+    </section>
+
+    <!-- SLIDE 8: RECURRENCE FORMULATION -->
+    <section class="slide">
+      <div class="slide-kicker">03 &middot; Setting Up the Analysis</div>
+      <h2 class="slide-title">Formulating the Recurrence Relation</h2>
+      <div class="content">
+        <p style="font-size: 0.98rem; color: var(--slate);">
+          Let $n = N^2 = 4^k$ be the total number of pixels in an $N \times N$ image ($N = 2^k$). Notice $\log_4 n = k = \log_2 N$.
+        </p>
+        <div class="grid-2">
+          <div class="card blue" style="padding: 20px;">
+            <h3>Primary: Standard Recursive Scan (Worst Case, $\tau = 0$)</h3>
+            <ul class="clean" style="font-size: 0.88rem; margin-bottom: 12px;">
+              <li>Current block of $n$ pixels scanned in $cn$ operations ($c > 0$).</li>
+              <li>Subdivides into <strong>4 disjoint subproblems</strong>, each of size $n/4$.</li>
+              <li>Base case at $1 \times 1$ pixel ($n = 1$) costs $c_0 > 0$.</li>
+            </ul>
+            <div style="background: #FFFFFF; border-radius: 8px; padding: 12px; border: 1px solid #93C5FD; text-align: center;">
+              $$T(n) = \begin{cases} c_0, & n = 1 \\[4pt] 4T\!\left(\dfrac{n}{4}\right) + cn, & n > 1 \end{cases}$$
+            </div>
+          </div>
+          <div class="card emerald" style="padding: 20px;">
+            <h3>Bonus Optimization: 2D Summed-Area Table (SAT)</h3>
+            <ul class="clean" style="font-size: 0.88rem; margin-bottom: 12px;">
+              <li>Precompute 6 prefix-sum tables ($R,G,B,R^2,G^2,B^2$) in $\Theta(n)$.</li>
+              <li>Each node computes block stats in <strong>$O(1)$ time</strong> ($c_1$ ops via 4 corners).</li>
+              <li>Best case (uniform image) for Standard is also $T_{\text{best}}(n) = \Theta(n)$.</li>
+            </ul>
+            <div style="background: #FFFFFF; border-radius: 8px; padding: 12px; border: 1px solid #6EE7B7; text-align: center;">
+              $$T_{\text{opt}}(n) = \begin{cases} c_0, & n = 1 \\[4pt] 4T_{\text{opt}}\!\left(\dfrac{n}{4}\right) + c_1, & n > 1 \end{cases}$$
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Recurrence Formulation</span><span>Slide 8 / 15</span></div>
+    </section>
+
+    <!-- SLIDE 9: METHOD 1 — ITERATION -->
+    <section class="slide">
+      <div class="slide-kicker">03 &middot; Time Complexity &mdash; Technique 1 of 3</div>
+      <h2 class="slide-title">Iteration (Unrolling / Expansion) Method</h2>
+      <div class="content">
+        <div class="grid-2-wide">
+          <div class="math-block" style="padding: 16px 20px;">
+            <div style="font-weight: 700; color: var(--blue-dark); margin-bottom: 6px;">Step-by-Step Unrolling of $T(n) = 4T(n/4) + cn$:</div>
+            $$\begin{aligned}
+              T(n) &= 4T\!\left(\frac{n}{4}\right) + cn \\[4pt]
+                   &= 4\!\left[4T\!\left(\frac{n}{4^2}\right) + c\frac{n}{4}\right] + cn = 4^2 T\!\left(\frac{n}{4^2}\right) + 2cn \\[4pt]
+                   &= 4^2\!\left[4T\!\left(\frac{n}{4^3}\right) + c\frac{n}{4^2}\right] + 2cn = 4^3 T\!\left(\frac{n}{4^3}\right) + 3cn \\[4pt]
+                   &\;\;\vdots \\[2pt]
+                   &= 4^i T\!\left(\frac{n}{4^i}\right) + i \cdot cn \qquad (\text{after } i \text{ iterations})
+            \end{aligned}$$
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 12px;">
+            <div class="card">
+              <h3>Stopping Condition</h3>
+              <p style="font-size: 0.9rem; color: var(--slate);">
+                Base case $T(1) = c_0$ is reached when:
+                $$\frac{n}{4^i} = 1 \iff 4^i = n \iff i = \log_4 n$$
+              </p>
+            </div>
+            <div class="card blue">
+              <h3>Closed-Form Solution</h3>
+              <p style="font-size: 0.9rem;">
+                $$T(n) = 4^{\log_4 n} T(1) + (\log_4 n)\cdot cn$$
+                $$T(n) = c_0 n + c\,n\log_4 n = \mathbf{\Theta(n \log n)}$$
+              </p>
+            </div>
+            <div class="card emerald">
+              <h3>SAT Variant (Geometric Series)</h3>
+              <p style="font-size: 0.85rem;">
+                $T_{\text{opt}}(n) = c_0 n + c_1\sum_{j=0}^{\log_4 n - 1} 4^j = c_0 n + \frac{c_1(n-1)}{3} = \mathbf{\Theta(n)}$
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Method 1: Iteration Method</span><span>Slide 9 / 15</span></div>
+    </section>
+
+    <!-- SLIDE 10: METHOD 2 — SUBSTITUTION (UPPER BOUND) -->
+    <section class="slide">
+      <div class="slide-kicker">03 &middot; Time Complexity &mdash; Technique 2 of 3 (Part A)</div>
+      <h2 class="slide-title">Substitution Method — Upper Bound $O(n \log n)$</h2>
+      <div class="content">
+        <div class="card" style="padding: 12px 18px;">
+          <strong>Inductive Claim:</strong> There exist constants $d > 0$ and $n_0 = 4$ such that $T(n) \le d\,n\log_4 n$ for all powers of $4$ with $n \ge 4$.
+          <span style="color: var(--muted); font-size: 0.86rem;">(Base case shifts to $n = 4$ because $\log_4 1 = 0 < c_0$.)</span>
+        </div>
+        <div class="grid-2">
+          <div style="display: flex; flex-direction: column; gap: 12px;">
+            <div class="card amber">
+              <h3>1. Base Case ($n = 4$)</h3>
+              $$T(4) = 4T(1) + 4c = 4(c_0 + c)$$
+              $$\text{Require } 4(c_0 + c) \le d \cdot 4\log_4 4 = 4d$$
+              $$\iff \mathbf{d \ge c_0 + c}$$
+            </div>
+            <div class="card">
+              <h3>2. Inductive Hypothesis</h3>
+              <p style="font-size: 0.9rem; color: var(--slate);">
+                Assume the bound holds for smaller subproblem $m = n/4 \ge 4$:
+                $$T\!\left(\frac{n}{4}\right) \le d\left(\frac{n}{4}\right)\log_4\!\left(\frac{n}{4}\right)$$
+              </p>
+            </div>
+          </div>
+          <div class="math-block" style="padding: 16px 20px;">
+            <div style="font-weight: 700; color: var(--blue-dark); margin-bottom: 6px;">3. Inductive Step:</div>
+            $$\begin{aligned}
+              T(n) &= 4T\!\left(\frac{n}{4}\right) + cn \\[4pt]
+                   &\le 4\!\left[d\left(\frac{n}{4}\right)\log_4\!\left(\frac{n}{4}\right)\right] + cn \\[4pt]
+                   &= d\,n(\log_4 n - \log_4 4) + cn \\[4pt]
+                   &= d\,n\log_4 n - (d - c)n \\[4pt]
+                   &\le d\,n\log_4 n \qquad (\text{holds if } d \ge c)
+            \end{aligned}$$
+            <div style="margin-top: 8px; font-size: 0.88rem; color: var(--blue-dark); font-weight: 600;">
+              Choose $d = c_0 + c \implies$ both base &amp; inductive steps hold $\implies T(n) = O(n \log n)$.
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Method 2: Substitution (Upper Bound)</span><span>Slide 10 / 15</span></div>
+    </section>
+
+    <!-- SLIDE 11: METHOD 2 — SUBSTITUTION (LOWER BOUND & SAT TRICK) -->
+    <section class="slide">
+      <div class="slide-kicker">03 &middot; Time Complexity &mdash; Technique 2 of 3 (Part B)</div>
+      <h2 class="slide-title">Substitution Method — Lower Bound $\Omega(n \log n)$ &amp; SAT</h2>
+      <div class="content">
+        <div class="grid-2">
+          <div class="math-block" style="padding: 16px 20px;">
+            <div style="font-weight: 700; color: var(--blue-dark); margin-bottom: 6px;">Lower Bound Claim: $T(n) \ge d'\,n\log_4 n$ ($n \ge 4$)</div>
+            <p style="font-size: 0.86rem; color: var(--slate); margin-bottom: 6px;">
+              <strong>Base Case ($n=4$):</strong> $T(4) = 4(c_0 + c) \ge 4d' \iff d' \le c_0 + c$.
+            </p>
+            $$\begin{aligned}
+              T(n) &= 4T\!\left(\frac{n}{4}\right) + cn \\
+                   &\ge 4\!\left[d'\left(\frac{n}{4}\right)\log_4\!\left(\frac{n}{4}\right)\right] + cn \\
+                   &= d'\,n\log_4 n + (c - d')n \\
+                   &\ge d'\,n\log_4 n \qquad (\text{for } 0 < d' \le c)
+            \end{aligned}$$
+            <div style="margin-top: 8px; font-size: 0.88rem; font-weight: 700; color: var(--blue-dark);">
+              Pick $d' = c \implies T(n) = \Omega(n \log n)$. Combining $O$ &amp; $\Omega \implies \mathbf{T(n) = \Theta(n \log n)}$.
+            </div>
+          </div>
+          <div class="math-block emerald" style="padding: 16px 20px;">
+            <div style="font-weight: 700; color: #065F46; margin-bottom: 6px;">SAT Bonus: Subtracting a Lower-Order Term</div>
+            <p style="font-size: 0.85rem; color: var(--slate); margin-bottom: 8px;">
+              For $T_{\text{opt}}(n) = 4T_{\text{opt}}(n/4) + c_1$, naive guess $T_{\text{opt}}(n) \le dn$ <strong>fails</strong> ($dn + c_1 \not\le dn$).<br/>
+              <strong>Fix (CLRS trick):</strong> Strengthen guess to $T_{\text{opt}}(n) \le d n - b$:
+            </p>
+            $$\begin{aligned}
+              T_{\text{opt}}(n) &\le 4\!\left(d\frac{n}{4} - b\right) + c_1 \\
+                                &= dn - 4b + c_1 \\
+                                &= (dn - b) - (3b - c_1) \le dn - b
+            \end{aligned}$$
+            <p style="font-size: 0.85rem; color: #065F46; font-weight: 600; margin-top: 6px;">
+              Holds for $b \ge c_1/3$ and $d \ge c_0 + b \implies \mathbf{T_{\text{opt}}(n) = \Theta(n)}$.
+            </p>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Method 2: Substitution (Tight Bound)</span><span>Slide 11 / 15</span></div>
+    </section>
+
+    <!-- SLIDE 12: METHOD 3 — RECURSION TREE -->
+    <section class="slide">
+      <div class="slide-kicker">03 &middot; Time Complexity &mdash; Technique 3 of 3</div>
+      <h2 class="slide-title">Recursion Tree Method</h2>
+      <div class="content" style="gap: 10px;">
+        <div style="text-align: center; max-height: 62%;">
+          <img class="slide-img" style="max-height: 310px; width: auto;" src="../report/figures/fig2_recursion_tree.png" alt="Recursion Tree Diagram" />
+        </div>
+        <table class="s-table">
+          <thead>
+            <tr><th>Level ($i$)</th><th>Nodes</th><th>Subproblem Size</th><th>Cost / Node</th><th>Level Total</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>$i = 0, 1, \dots, \log_4 n - 1$</td><td>$4^i$</td><td>$n / 4^i$</td><td>$c(n / 4^i)$</td><td>$4^i \cdot c(n/4^i) = \mathbf{cn}$</td></tr>
+            <tr><td>$h = \log_4 n$ (Leaves)</td><td>$4^{\log_4 n} = n$</td><td>$1$</td><td>$T(1) = c_0$</td><td>$\mathbf{c_0 n}$</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="slide-footer"><span>Method 3: Recursion Tree</span><span>Slide 12 / 15</span></div>
+    </section>
+
+    <!-- SLIDE 13: SPACE COMPLEXITY -->
+    <section class="slide">
+      <div class="slide-kicker">04 &middot; Space Complexity &amp; Trade-Offs</div>
+      <h2 class="slide-title">Space Complexity &amp; SAT Time–Space Trade-Off</h2>
+      <div class="content">
+        <div class="grid-3">
+          <div class="card blue">
+            <h3>Quadtree Storage</h3>
+            <p style="font-size: 0.87rem; color: var(--slate);">
+              $M = (4L-1)/3$ nodes:<br/>
+              &bull; Worst ($\tau=0$): <strong>$\Theta(n)$</strong><br/>
+              &bull; Adaptive ($\tau>0$): <strong>$\Theta(L)$</strong> ($L \ll n$)
+            </p>
+          </div>
+          <div class="card">
+            <h3>DFS Recursion Stack</h3>
+            <p style="font-size: 0.87rem; color: var(--slate);">
+              Only one root-to-leaf path is active at a time:<br/>
+              $$S_{\text{stack}} = \log_4 n + 1 = \mathbf{O(\log n)}$$
+            </p>
+          </div>
+          <div class="card emerald">
+            <h3>SAT Auxiliary Memory</h3>
+            <p style="font-size: 0.87rem; color: var(--slate);">
+              6 prefix-sum tables ($3\times\text{U32} + 3\times\text{F64}$) require $\approx 36n$ bytes ($\mathbf{\Theta(n)}$) to reduce time from $\Theta(n \log n)$ to $\Theta(n)$.
+            </p>
+          </div>
+        </div>
+        <table class="s-table" style="margin-top: 4px;">
+          <thead>
+            <tr><th>Algorithm / Operation</th><th>Worst-Case Time</th><th>Best-Case Time</th><th>Total Space</th><th>Stack Space</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Standard Recursive Build</strong></td><td>$\Theta(n \log n)$</td><td>$\Theta(n)$</td><td>$\Theta(n)$ worst / $\Theta(L)$ compressed</td><td>$O(\log n)$</td></tr>
+            <tr><td><strong>Prefix-Sum (SAT) Build</strong></td><td>$\Theta(n)$</td><td>$\Theta(n)$</td><td>$\Theta(n)$ SAT + $\Theta(L)$ tree</td><td>$O(\log n)$</td></tr>
+            <tr><td><strong>Decompress / Render</strong></td><td>$\Theta(n)$</td><td>$\Theta(n)$</td><td>$\Theta(n)$ RGBA canvas</td><td>$O(\log n)$</td></tr>
+            <tr><td><strong>Leaf Lookup (<code>findLeaf</code>)</strong></td><td>$O(\log n)$</td><td>$O(1)$</td><td>$O(1)$ iterative</td><td>$O(1)$</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="slide-footer"><span>Space Complexity &amp; Trade-Offs</span><span>Slide 13 / 15</span></div>
+    </section>
+
+    <!-- SLIDE 14: EXPERIMENTAL RESULTS -->
+    <section class="slide">
+      <div class="slide-kicker">04 &middot; Empirical Verification</div>
+      <h2 class="slide-title">Benchmark Results: Theory Meets Measurement</h2>
+      <div class="content" style="gap: 12px;">
+        <div style="text-align: center;">
+          <img class="slide-img" style="max-height: 300px; width: auto;" src="../report/figures/fig3_complexity_comparison.png" alt="Empirical complexity comparison" />
+        </div>
+        <div class="grid-3">
+          <div class="card blue" style="padding: 11px 14px;">
+            <div style="font-size: 1.25rem; font-weight: 800; color: var(--blue);">349,525</div>
+            <div style="font-size: 0.78rem; color: var(--slate);">Exact full-tree nodes at $512^2$, matching $(4n-1)/3$ to the single node.</div>
+          </div>
+          <div class="card emerald" style="padding: 11px 14px;">
+            <div style="font-size: 1.25rem; font-weight: 800; color: var(--emerald);">4.29&times; Fewer Ops</div>
+            <div style="font-size: 0.78rem; color: var(--slate);">SAT ($611.7\text{k}$) vs. Standard ($2.62\text{M}$) at $512^2$; $T(n)/n$ is flat vs. linear $\log_4 n + 1$.</div>
+          </div>
+          <div class="card amber" style="padding: 11px 14px;">
+            <div style="font-size: 1.25rem; font-weight: 800; color: var(--amber);">80.3&times; Compression</div>
+            <div style="font-size: 0.78rem; color: var(--slate);"><em>Alpine Dusk</em> ($512^2$, $\tau=18$): $768\text{ KB} \to 9.6\text{ KB}$ <code>.qtree</code> at $26.5\text{ dB}$ PSNR.</div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Experimental Verification</span><span>Slide 14 / 15</span></div>
+    </section>
+
+    <!-- SLIDE 15: LIVE DEMO & CONCLUSION -->
+    <section class="slide dark">
+      <div class="slide-kicker">04 &middot; Live Demonstration &amp; Summary</div>
+      <h2 class="slide-title">Conclusion &amp; Live App Demo Checklist</h2>
+      <div class="content">
+        <div class="grid-2">
+          <div style="background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.16); border-radius: 10px; padding: 20px;">
+            <h3 style="color: #93C5FD; margin-bottom: 12px; font-size: 1.05rem;">Key Takeaways</h3>
+            <ul class="clean" style="color: #E2E8F0; font-size: 0.92rem;">
+              <li>The <strong>Region Quadtree</strong> adapts spatial resolution directly to local image variance.</li>
+              <li><strong>All three DAA techniques</strong> (Iteration, Substitution $O$/$\Omega$, Recursion Tree) independently confirm $T(n) = \Theta(n \log n)$ for direct recursive scanning.</li>
+              <li><strong>Summed-Area Tables</strong> achieve $\Theta(n)$ worst-case time via $O(1)$ queries while illustrating real-world constant-factor &amp; memory trade-offs.</li>
+            </ul>
+          </div>
+          <div style="background: rgba(16,185,129,0.12); border: 1px solid rgba(52,211,153,0.3); border-radius: 10px; padding: 20px;">
+            <h3 style="color: #6EE7B7; margin-bottom: 12px; font-size: 1.05rem;">Live Demo Walkthrough (<code>QuadStudio</code>)</h3>
+            <ol style="margin-left: 20px; color: #E2E8F0; font-size: 0.92rem; display: flex; flex-direction: column; gap: 9px;">
+              <li>Adjust Threshold $\tau$ &amp; drag the Original / Compressed split wipe.</li>
+              <li>Click <strong>Animate Level-by-Level Build</strong> to visualize recursive subdivision.</li>
+              <li>Export <code>.qtree</code> binary and drop it back to prove lossless tree decoding.</li>
+              <li>Run <strong>Complexity Benchmark</strong> tab live to confirm $\Theta(n \log n)$ vs. $\Theta(n)$.</li>
+            </ol>
+          </div>
+        </div>
+        <div style="text-align: center; margin-top: 12px; font-size: 1.35rem; font-weight: 700; color: #FFFFFF;">
+          Thank You! &mdash; Questions &amp; Live Demo
+        </div>
+      </div>
+      <div class="slide-footer"><span>QuadStudio &mdash; DAA Project</span><span>Slide 15 / 15</span></div>
+    </section>
+
+    <div class="progress-bar" id="progressBar" style="width: 6.67%;"></div>
+  </div>
+
+  <div class="controls">
+    <button id="prevBtn">&larr; Prev</button>
+    <span id="counter">Slide 1 / 15</span>
+    <button id="nextBtn">Next &rarr;</button>
+    <button id="fsBtn">Fullscreen (F)</button>
+    <button onclick="window.print()">Print / Save PDF</button>
+    <span style="color: #64748B;">Use &larr; / &rarr; or Spacebar</span>
+  </div>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const counter = document.getElementById('counter');
+    const bar = document.getElementById('progressBar');
+    let idx = 0;
+
+    function show(n) {
+      idx = Math.max(0, Math.min(slides.length - 1, n));
+      slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+      counter.textContent = `Slide ${idx + 1} / ${slides.length}`;
+      bar.style.width = `${((idx + 1) / slides.length) * 100}%`;
+    }
+
+    document.getElementById('prevBtn').addEventListener('click', () => show(idx - 1));
+    document.getElementById('nextBtn').addEventListener('click', () => show(idx + 1));
+    document.getElementById('fsBtn').addEventListener('click', () => {
+      const deck = document.getElementById('deck');
+      if (!document.fullscreenElement) deck.requestFullscreen?.();
+      else document.exitFullscreen?.();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); show(idx + 1); }
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); show(idx - 1); }
+      else if (e.key === 'Home') show(0);
+      else if (e.key === 'End') show(slides.length - 1);
+      else if (e.key.toLowerCase() === 'f') document.getElementById('fsBtn').click();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DAA Report — Adaptive Image Compression Using Region Quadtrees</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+    onload="renderMathInElement(document.body, {
+      delimiters: [
+        { left: '$$', right: '$$', display: true },
+        { left: '\\[', right: '\\]', display: true },
+        { left: '$', right: '$', display: false },
+        { left: '\\(', right: '\\)', display: false }
+      ],
+      throwOnError: false
+    });"></script>
+  <style>
+    :root {
+      --ink: #0F172A;
+      --muted: #475569;
+      --blue: #1D4ED8;
+      --accent: #2563EB;
+      --soft-blue: #EFF6FF;
+      --emerald: #059669;
+      --border: #CBD5E1;
+      --bg-page: #F1F5F9;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 2rem 1rem 4rem;
+      background: var(--bg-page);
+      color: var(--ink);
+      font-family: Georgia, "Times New Roman", "Cambria", serif;
+      font-size: 11pt;
+      line-height: 1.62;
+    }
+
+    .toolbar {
+      max-width: 860px;
+      margin: 0 auto 1.25rem;
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.7rem 1.1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 0.85rem;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    }
+
+    .toolbar button {
+      background: var(--accent);
+      color: #FFFFFF;
+      border: none;
+      padding: 0.5rem 1rem;
+      border-radius: 7px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .toolbar button:hover { background: var(--blue); }
+
+    .paper {
+      max-width: 860px;
+      margin: 0 auto;
+      background: #FFFFFF;
+      padding: 3.2rem 3.8rem;
+      border-radius: 6px;
+      box-shadow: 0 8px 30px rgba(15, 23, 42, 0.08);
+    }
+
+    /* Title Block */
+    .title-block {
+      text-align: center;
+      padding-bottom: 1.6rem;
+      margin-bottom: 2rem;
+      border-bottom: 2px solid var(--ink);
+    }
+
+    .uni {
+      font-size: 0.95rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 0.3rem;
+    }
+
+    .title-block h1 {
+      font-size: 1.9rem;
+      line-height: 1.22;
+      margin: 0.5rem 0 0.45rem;
+      color: var(--ink);
+    }
+
+    .subtitle {
+      font-size: 1.05rem;
+      color: var(--blue);
+      margin-bottom: 1.2rem;
+    }
+
+    .meta-box {
+      background: var(--soft-blue);
+      border: 1px solid #BFDBFE;
+      border-radius: 8px;
+      padding: 0.85rem 1.2rem;
+      margin: 1rem auto 1.25rem;
+      font-size: 0.92rem;
+      line-height: 1.7;
+    }
+
+    .authors {
+      font-size: 0.95rem;
+      color: var(--ink);
+    }
+
+    .abstract {
+      background: #F8FAFC;
+      border-left: 3.5px solid var(--accent);
+      padding: 1rem 1.25rem;
+      margin: 1.5rem 0 2rem;
+      font-size: 0.96rem;
+    }
+
+    .abstract strong.abs-label {
+      display: block;
+      text-transform: uppercase;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 0.78rem;
+      letter-spacing: 0.08em;
+      color: var(--blue);
+      margin-bottom: 0.35rem;
+    }
+
+    h2 {
+      font-size: 1.32rem;
+      color: var(--ink);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.25rem;
+      margin: 2.1rem 0 0.85rem;
+      page-break-after: avoid;
+    }
+
+    h3 {
+      font-size: 1.08rem;
+      color: var(--blue);
+      margin: 1.35rem 0 0.5rem;
+      page-break-after: avoid;
+    }
+
+    p { margin: 0 0 0.85rem; text-align: justify; }
+
+    ul, ol { margin: 0.4rem 0 1rem 1.35rem; }
+    li { margin-bottom: 0.35rem; }
+
+    .theorem-box {
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--ink);
+      background: #FAFAFC;
+      padding: 0.85rem 1.1rem;
+      border-radius: 4px;
+      margin: 1rem 0;
+    }
+
+    .proof-box {
+      background: var(--soft-blue);
+      border: 1px solid #93C5FD;
+      border-radius: 7px;
+      padding: 0.8rem 1.1rem;
+      margin: 1.1rem 0 1.4rem;
+    }
+
+    .proof-box .pb-title {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--blue);
+      margin-bottom: 0.3rem;
+    }
+
+    .algo-box {
+      border-top: 2px solid var(--ink);
+      border-bottom: 2px solid var(--ink);
+      background: #FFFFFF;
+      padding: 0.85rem 1.1rem;
+      margin: 1.25rem 0;
+      font-family: Consolas, "Cascadia Code", monospace;
+      font-size: 0.86rem;
+      line-height: 1.55;
+      white-space: pre-wrap;
+    }
+
+    .algo-title {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-weight: 700;
+      font-size: 0.9rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.4rem;
+      margin-bottom: 0.6rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1.1rem 0 1.35rem;
+      font-size: 0.92rem;
+    }
+
+    caption {
+      caption-side: top;
+      font-weight: 700;
+      margin-bottom: 0.45rem;
+      text-align: left;
+      color: var(--ink);
+    }
+
+    th {
+      background: #F8FAFC;
+      border-top: 1.8px solid var(--ink);
+      border-bottom: 1px solid var(--ink);
+      padding: 0.5rem 0.6rem;
+      text-align: left;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 0.82rem;
+    }
+
+    td {
+      border-bottom: 1px solid #E2E8F0;
+      padding: 0.48rem 0.6rem;
+    }
+
+    tr:last-child td { border-bottom: 1.8px solid var(--ink); }
+
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+    figure {
+      margin: 1.35rem 0;
+      text-align: center;
+      page-break-inside: avoid;
+    }
+
+    figure img {
+      max-width: 100%;
+      height: auto;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+    }
+
+    figcaption {
+      margin-top: 0.5rem;
+      font-size: 0.88rem;
+      color: var(--muted);
+      text-align: left;
+    }
+
+    code {
+      font-family: Consolas, "Cascadia Code", monospace;
+      font-size: 0.9em;
+      background: #F1F5F9;
+      padding: 0.1rem 0.3rem;
+      border-radius: 3px;
+    }
+
+    @media print {
+      body { background: #FFFFFF; padding: 0; font-size: 10.2pt; }
+      .toolbar { display: none; }
+      .paper { box-shadow: none; padding: 0.3in 0.4in; max-width: 100%; }
+      h2 { page-break-after: avoid; }
+      figure, .theorem-box, .proof-box, .algo-box, table { page-break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <span><strong>DAA Academic Report</strong> &mdash; Rendered with LaTeX (KaTeX) &middot; Matching source: <code>DAA_Quadtree_Report.tex</code></span>
+    <button onclick="window.print()">Print / Save as PDF</button>
+  </div>
+
+  <article class="paper">
+    <header class="title-block">
+      <div class="uni">[Your University / Department Name] &middot; Design &amp; Analysis of Algorithms</div>
+      <h1>Adaptive Lossy Image Compression Using Region Quadtrees</h1>
+      <div class="subtitle">Data Structure Design, Divide-and-Conquer Implementation, and Formal Asymptotic Complexity Analysis</div>
+      <div class="meta-box">
+        <div><strong>Web Application:</strong> <code>QuadStudio</code> &mdash; Interactive Quadtree Image Compressor &amp; Complexity Lab</div>
+        <div><strong>Primary Recurrence:</strong> $T(n) = 4T(n/4) + cn \implies \Theta(n \log n)$ &nbsp;|&nbsp; <strong>SAT Optimization:</strong> $T_{\text{opt}}(n) = 4T_{\text{opt}}(n/4) + c_1 \implies \Theta(n)$</div>
+        <div><strong>Proof Techniques:</strong> Iteration Method &middot; Substitution Method ($O$ &amp; $\Omega$) &middot; Recursion Tree Method</div>
+      </div>
+      <div class="authors">
+        <strong>Submitted By:</strong> [Student Name 1 (Roll No.)] &middot; [Student Name 2 (Roll No.)] &nbsp;&nbsp;|&nbsp;&nbsp;
+        <strong>Instructor:</strong> [Professor Name]
+      </div>
+    </header>
+
+    <section class="abstract">
+      <strong class="abs-label">Abstract</strong>
+      Digital raster images exhibit strong <em>spatial coherence</em>: large uniform regions vary minimally in color while high-frequency detail concentrates along edges. Storing every pixel uniformly in a dense 2D array wastes space on smooth regions. This report details the design, implementation, and rigorous algorithmic analysis of <strong>QuadStudio</strong>, a web application implementing adaptive lossy image compression via the <strong>Region Quadtree</strong> data structure and recursive <strong>Divide-and-Conquer</strong> decomposition. We formalize the mathematical properties of the 4-ary Quadtree, describe both the standard pixel-scan algorithm and a 2D <strong>Summed-Area Table (Integral Image)</strong> $O(1)$-query optimization, and prove tight time complexity bounds via three independent methods: <strong>Iteration</strong>, <strong>Substitution</strong> (mathematical induction), and <strong>Recursion Tree</strong>. Space complexity, compact preorder <code>.qtree</code> binary encoding, and empirical benchmarks up to $512 \times 512$ ($n = 262{,}144$ pixels) confirm our analytical predictions.
+    </section>
+
+    <!-- SECTION 1 -->
+    <h2>1. Introduction</h2>
+    <p>
+      An uncompressed 24-bit RGB image of size $N \times N$ requires $3N^2$ bytes ($768\text{ KB}$ for $512 \times 512$), regardless of visual complexity. <strong>Quadtree Image Compression</strong> exploits spatial redundancy by recursively subdividing a square image into four equal quadrants only when a block's color dispersion exceeds a user-defined error tolerance $\tau$. Smooth blocks terminate early as single leaf nodes storing one average RGB color, while complex regions subdivide down to fine detail.
+    </p>
+    <p>
+      Our companion web application, <strong>QuadStudio</strong> (<code>app/index.html</code>), makes these algorithmic mechanics interactive: users can upload images or select procedural scenes, tune threshold $\tau$ and maximum depth $D_{\max}$, toggle between the <em>Standard Recursive</em> ($\Theta(n \log n)$) and <em>Prefix-Sum SAT</em> ($\Theta(n)$) engines, inspect individual leaves on hover, animate level-by-level splitting, export/decode binary <code>.qtree</code> files, and run worst-case benchmarks live in the browser.
+    </p>
+
+    <figure>
+      <img src="figures/fig0_app_studio.png" alt="QuadStudio Compressor Studio screenshot" />
+      <figcaption><strong>Figure 1:</strong> Live screenshot of <code>QuadStudio</code> compressing <em>Alpine Dusk</em> ($512 \times 512$, $\tau = 18$) into $L = 3{,}088$ leaves ($9.6\text{ KB}$ <code>.qtree</code>, $80.34\times$ compression ratio, $26.52\text{ dB}$ PSNR).</figcaption>
+    </figure>
+
+    <!-- SECTION 2 -->
+    <h2>2. The Region Quadtree Data Structure</h2>
+    <h3>2.1 Formal Definition &amp; Spatial Partitioning</h3>
+    <p>
+      Let $I$ be a square $N \times N$ image where $N = 2^k$ ($k \in \mathbb{Z}_{\ge 0}$), giving total pixel count $n = N^2 = 4^k$. A <strong>Region Quadtree</strong> $\mathcal{Q}$ over $I$ is a rooted, ordered <em>full 4-ary tree</em> in which each node $v$ represents a square sub-region $R(v) = [x, x+s) \times [y, y+s)$ of side length $s = N / 2^{d(v)}$ at depth $d(v) \in \{0, 1, \dots, k\}$. Every node is either:
+    </p>
+    <ul>
+      <li><strong>Leaf Node:</strong> Has $0$ children and represents all $s^2$ pixels in $R(v)$ with their mean RGB triple $(\bar{R}_v, \bar{G}_v, \bar{B}_v)$.</li>
+      <li><strong>Internal Node:</strong> Has exactly $4$ ordered children $(v_{\mathrm{NW}}, v_{\mathrm{NE}}, v_{\mathrm{SW}}, v_{\mathrm{SE}})$ partitioning $R(v)$ into four disjoint quadrants of side length $s/2$.</li>
+    </ul>
+
+    <table>
+      <caption>Table 1: Memory layout of the <code>QuadNode</code> structure in <code>app/js/quadtree.js</code>.</caption>
+      <thead>
+        <tr><th>Field</th><th>Type</th><th>Role in Compression &amp; Visualization</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>x, y, size</code></td><td><code>uint16</code></td><td>Origin $(x, y)$ and square side length $s$ covering $s^2$ pixels</td></tr>
+        <tr><td><code>depth</code></td><td><code>uint8</code></td><td>Tree level $d \in [0, \log_2 N]$ (root at $d = 0$)</td></tr>
+        <tr><td><code>r, g, b</code></td><td><code>uint8[3]</code></td><td>Rounded mean RGB color of region $R(v)$</td></tr>
+        <tr><td><code>error</code></td><td><code>float64</code></td><td>Color Root Mean Squared Error $\mathrm{RMSE}(R(v))$</td></tr>
+        <tr><td><code>isLeaf</code></td><td><code>boolean</code></td><td>Marks homogeneous leaf vs. subdivided internal node</td></tr>
+        <tr><td><code>children</code></td><td><code>QuadNode*[4]</code></td><td>Fixed array <code>[NW, NE, SW, SE]</code> (<code>null</code> if leaf)</td></tr>
+      </tbody>
+    </table>
+
+    <h3>2.2 Combinatorial Tree Identities</h3>
+    <div class="theorem-box">
+      <strong>Proposition 2.1 (Node–Leaf Identity &amp; Maximum Size):</strong>
+      In any full 4-ary Quadtree with $I$ internal nodes, $L$ leaves, and $M = I + L$ total nodes:
+      $$L = 3I + 1, \qquad I = \frac{L - 1}{3}, \qquad M = \frac{4L - 1}{3}.$$
+      For $n = N^2 = 4^k$ pixels, the maximum tree height is $h_{\max} = \log_4 n = \log_2 N$, and the worst-case total node count (when $L = n$) is:
+      $$M_{\max}(n) = \sum_{i=0}^{\log_4 n} 4^i = \frac{4^{\log_4 n + 1} - 1}{4 - 1} = \frac{4n - 1}{3} = \Theta(n).$$
+    </div>
+    <p>
+      <strong>Proof:</strong> Every non-root node has one parent edge, so $|E| = M - 1$. Every internal node has out-degree $4$ and every leaf has out-degree $0$, so $|E| = 4I$. Equating gives $I + L - 1 = 4I \implies L = 3I + 1$ and $M = (4L-1)/3$. For example, in Figure 1 ($L = 3{,}088$), $M = (4 \times 3{,}088 - 1)/3 = 4{,}117$ nodes, matching our live application identically.
+    </p>
+
+    <figure>
+      <img src="figures/fig1_quadtree_decomposition.png" alt="Quadtree decomposition across thresholds" />
+      <figcaption><strong>Figure 2:</strong> Spatial Quadtree decomposition of <em>Alpine Dusk</em> ($512 \times 512$) across increasing error thresholds $\tau$. Smooth areas stay large quadrants while high-contrast contours subdivide deeply.</figcaption>
+    </figure>
+
+    <!-- SECTION 3 -->
+    <h2>3. Algorithm Design &amp; Pseudocode</h2>
+    <h3>3.1 Color Dispersion Metric (RMSE)</h3>
+    <p>
+      For a square region $B$ containing $m = s^2$ pixels and color channels $C \in \{R, G, B\}$, the mean color $\bar{C}$ and channel variance $\sigma_C^2$ are computed in one pass via:
+      $$\bar{C} = \frac{1}{m}\sum_{p \in B} C(p), \qquad \sigma_C^2 = \frac{1}{m}\sum_{p \in B} C(p)^2 - \bar{C}^2,$$
+      $$\mathrm{MSE}(B) = \frac{\sigma_R^2 + \sigma_G^2 + \sigma_B^2}{3}, \qquad \mathrm{RMSE}(B) = \sqrt{\max\!\bigl(0,\, \mathrm{MSE}(B)\bigr)}.$$
+      A node terminates as a leaf if and only if $s = 1 \;\lor\; d \ge D_{\max} \;\lor\; \mathrm{RMSE}(B) \le \tau$.
+    </p>
+
+    <div class="algo-box">
+      <div class="algo-title">Algorithm 1: Standard Recursive Quadtree Compression — BuildQuadtreeStandard(I, x, y, s, d, &tau;, D<sub>max</sub>)</div>
+1.  m &larr; s &times; s                                     // Pixels in current subproblem
+2.  (sumR, sumG, sumB, sumR2, sumG2, sumB2) &larr; (0, 0, 0, 0, 0, 0)
+3.  for py &larr; y to y + s - 1 do                     // Direct scan: &Theta;(s&sup2;) = &Theta;(m)
+4.      for px &larr; x to x + s - 1 do
+5.          Accumulate R, G, B and R&sup2;, G&sup2;, B&sup2; from I[py][px]
+6.  Compute mean (R&#772;, G&#772;, B&#772;) and RMSE from channel variances
+7.  v &larr; new QuadNode(x, y, s, d, round(R&#772;), round(G&#772;), round(B&#772;), RMSE)
+8.  if s == 1 or d &ge; D_max or RMSE &le; &tau; then
+9.      v.isLeaf &larr; true;  return v                 // Base case: homogeneous leaf
+10. v.isLeaf &larr; false;  h &larr; s / 2
+11. v.children[0] &larr; BuildQuadtreeStandard(I, x,     y,     h, d + 1, &tau;, D_max)  // NW
+12. v.children[1] &larr; BuildQuadtreeStandard(I, x + h, y,     h, d + 1, &tau;, D_max)  // NE
+13. v.children[2] &larr; BuildQuadtreeStandard(I, x,     y + h, h, d + 1, &tau;, D_max)  // SW
+14. v.children[3] &larr; BuildQuadtreeStandard(I, x + h, y + h, h, d + 1, &tau;, D_max)  // SE
+15. return v
+    </div>
+
+    <h3>3.2 Optimization: 2D Summed-Area Table (Integral Image)</h3>
+    <p>
+      To avoid re-scanning deep pixels at every ancestor level, we precompute six $(N+1) \times (N+1)$ 2D prefix-sum tables $P_f$ ($f \in \{R, G, B, R^2, G^2, B^2\}$) in a single $\Theta(n)$ pass:
+      $$P_f[y][x] = f(x-1,y-1) + P_f[y-1][x] + P_f[y][x-1] - P_f[y-1][x-1].$$
+      Every subsequent quadrant sum is retrieved in <strong>$O(1)$ time</strong> via 4-corner inclusion–exclusion:
+      $$S_f(x, y, s) = P_f[y+s][x+s] - P_f[y][x+s] - P_f[y+s][x] + P_f[y][x].$$
+    </p>
+
+    <h3>3.3 Binary <code>.qtree</code> Serialization &amp; PSNR</h3>
+    <p>
+      Our compact binary codec stores a $14$-byte header, a $1$-bit-per-node preorder topology stream (<code>0</code> = internal, <code>1</code> = leaf), and $3L$ leaf RGB bytes:
+      $$\mathrm{Size}_{\text{qtree}} = 14 + \left\lceil\frac{M}{8}\right\rceil + 3L\text{ bytes}, \qquad \mathrm{CR} = \frac{3n}{\mathrm{Size}_{\text{qtree}}}, \qquad \mathrm{PSNR} = 10\log_{10}\!\left(\frac{255^2}{\mathrm{MSE}_{\text{global}}}\right)\text{ dB}.$$
+    </p>
+
+    <!-- SECTION 4 -->
+    <h2>4. Recurrence Relation Formulation</h2>
+    <p>
+      Parameterizing the problem by total pixel count $n = N^2 = 4^k$:
+    </p>
+    <ul>
+      <li><strong>Standard Recursive Quadtree (Worst Case, $\tau = 0$):</strong> Scanning $n$ pixels takes $cn$ work ($c > 0$), followed by $4$ recursive calls of size $n/4$:
+        $$T(n) = \begin{cases} c_0, & n = 1, \\[4pt] 4T\!\left(\dfrac{n}{4}\right) + cn, & n > 1. \end{cases}$$
+      </li>
+      <li><strong>Best Case (Uniform Solid Image):</strong> Stops at the root after one scan: $T_{\text{best}}(n) = cn + c_0 = \Theta(n)$.</li>
+      <li><strong>Optimized SAT Variant (Worst Case):</strong> After $\Theta(n)$ prefix-sum preprocessing, each node does $O(1)$ work ($c_1 > 0$):
+        $$T_{\text{opt}}(n) = \begin{cases} c_0, & n = 1, \\[4pt] 4T_{\text{opt}}\!\left(\dfrac{n}{4}\right) + c_1, & n > 1. \end{cases}$$
+      </li>
+    </ul>
+
+    <!-- SECTION 5 -->
+    <h2>5. Time Complexity Analysis (Three Techniques)</h2>
+
+    <h3>5.1 Method 1: Iteration (Unrolling / Expansion) Method</h3>
+    <p>
+      Repeatedly substituting $T(n/4^i) = 4T(n/4^{i+1}) + c(n/4^i)$ into $T(n) = 4T(n/4) + cn$:
+      $$\begin{aligned}
+        T(n) &= 4T\!\left(\frac{n}{4}\right) + cn \\
+             &= 4\!\left[4T\!\left(\frac{n}{4^2}\right) + c\frac{n}{4}\right] + cn = 4^2 T\!\left(\frac{n}{4^2}\right) + 2cn \\
+             &= 4^2\!\left[4T\!\left(\frac{n}{4^3}\right) + c\frac{n}{4^2}\right] + 2cn = 4^3 T\!\left(\frac{n}{4^3}\right) + 3cn \\
+             &\;\;\vdots \\
+             &= 4^i T\!\left(\frac{n}{4^i}\right) + i \cdot cn.
+      \end{aligned}$$
+      The recursion reaches the base case $T(1) = c_0$ when $\dfrac{n}{4^i} = 1 \iff 4^i = n \iff i = \log_4 n$. Substituting $i = \log_4 n$:
+      $$T(n) = 4^{\log_4 n} T(1) + (\log_4 n) \cdot cn = c_0 n + c\,n\log_4 n = \Theta(n \log n).$$
+    </p>
+    <p>
+      <strong>SAT Variant via Iteration:</strong> Unrolling $T_{\text{opt}}(n) = 4T_{\text{opt}}(n/4) + c_1$ gives $T_{\text{opt}}(n) = 4^i T_{\text{opt}}(n/4^i) + c_1 \sum_{j=0}^{i-1} 4^j$. At $i = \log_4 n$:
+      $$T_{\text{opt}}(n) = c_0 n + c_1\frac{4^{\log_4 n} - 1}{4 - 1} = \left(c_0 + \frac{c_1}{3}\right)n - \frac{c_1}{3} = \Theta(n).$$
+    </p>
+    <div class="proof-box">
+      <div class="pb-title">Iteration Method Conclusion</div>
+      Standard Recursive: $T(n) = c\,n\log_4 n + c_0 n = \mathbf{\Theta(n \log n)}$. &nbsp;&nbsp;|&nbsp;&nbsp; Prefix-Sum SAT: $T_{\text{total}}(n) = \mathbf{\Theta(n)}$.
+    </div>
+
+    <h3>5.2 Method 2: Substitution Method (Mathematical Induction)</h3>
+    <p>
+      We prove both the upper bound $O(n \log n)$ and lower bound $\Omega(n \log n)$ for $T(n) = 4T(n/4) + cn$ ($c, c_0 > 0$). Because $d \cdot 1 \log_4 1 = 0 < c_0$, we shift the inductive base case to $n_0 = 4$ (standard CLRS convention).
+    </p>
+
+    <div class="theorem-box">
+      <strong>Part A — Upper Bound $T(n) = O(n \log n)$:</strong> Claim $T(n) \le d\,n\log_4 n$ for all powers of $4$ with $n \ge 4$.<br />
+      <strong>Base Case ($n = 4$):</strong> $T(4) = 4T(1) + 4c = 4(c_0 + c) \le d \cdot 4\log_4 4 = 4d \iff d \ge c_0 + c$.<br />
+      <strong>Inductive Hypothesis:</strong> Assume $T(n/4) \le d\,(n/4)\log_4(n/4)$ holds for $n/4 \ge 4$.<br />
+      <strong>Inductive Step:</strong>
+      $$\begin{aligned}
+        T(n) &= 4T\!\left(\frac{n}{4}\right) + cn \;\le\; 4\!\left[d\frac{n}{4}\log_4\!\left(\frac{n}{4}\right)\right] + cn \\
+             &= d\,n(\log_4 n - 1) + cn = d\,n\log_4 n - (d - c)n \;\le\; d\,n\log_4 n \quad (\text{whenever } d \ge c).
+      \end{aligned}$$
+      Selecting $d = c_0 + c$ satisfies both conditions, proving $T(n) = O(n \log n)$.
+    </div>
+
+    <div class="theorem-box">
+      <strong>Part B — Lower Bound $T(n) = \Omega(n \log n)$:</strong> Claim $T(n) \ge d'\,n\log_4 n$ for all powers of $4$ with $n \ge 4$.<br />
+      <strong>Base Case ($n = 4$):</strong> $T(4) = 4(c_0 + c) \ge 4d' \iff d' \le c_0 + c$.<br />
+      <strong>Inductive Step:</strong> Assuming $T(n/4) \ge d'(n/4)\log_4(n/4)$:
+      $$T(n) \ge 4\!\left[d'\frac{n}{4}\log_4\!\left(\frac{n}{4}\right)\right] + cn = d'\,n\log_4 n + (c - d')n \ge d'\,n\log_4 n \quad (\text{whenever } 0 < d' \le c).$$
+      Selecting $d' = c$ satisfies both conditions, proving $T(n) = \Omega(n \log n)$. Together, Parts A &amp; B establish $T(n) = \Theta(n \log n)$.
+    </div>
+
+    <p>
+      <strong>SAT Variant — Lower-Order Subtraction Trick:</strong> For $T_{\text{opt}}(n) = 4T_{\text{opt}}(n/4) + c_1$, a naive guess $T_{\text{opt}}(n) \le dn$ yields $dn + c_1 \not\le dn$. Subtracting a constant $b > 0$ via $T_{\text{opt}}(n) \le dn - b$ succeeds:
+      $$T_{\text{opt}}(n) \le 4\!\left(d\frac{n}{4} - b\right) + c_1 = (dn - b) - (3b - c_1) \le dn - b \qquad \text{for } b \ge \frac{c_1}{3},\;\; d \ge c_0 + b.$$
+    </p>
+
+    <h3>5.3 Method 3: Recursion Tree Method</h3>
+    <p>
+      Expanding $T(n) = 4T(n/4) + cn$ into its 4-ary recursion tree reveals that every internal level $i \in \{0, 1, \dots, \log_4 n - 1\}$ has $4^i$ subproblems of size $n/4^i$, so the work at every internal level sums identically to $4^i \cdot c(n/4^i) = cn$.
+    </p>
+
+    <figure>
+      <img src="figures/fig2_recursion_tree.png" alt="Recursion tree diagram for T(n) = 4T(n/4) + cn" />
+      <figcaption><strong>Figure 3:</strong> Recursion tree for $T(n) = 4T(n/4) + cn$ showing uniform $cn$ level costs across $h = \log_4 n$ internal levels and $c_0 n$ total leaf cost.</figcaption>
+    </figure>
+
+    <table>
+      <caption>Table 2: Recursion tree level-by-level work decomposition for $T(n) = 4T(n/4) + cn$.</caption>
+      <thead>
+        <tr><th>Level ($i$)</th><th>Active Nodes</th><th>Subproblem Size</th><th>Cost per Node</th><th>Total Level Cost</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>$0$</td><td>$4^0 = 1$</td><td>$n$</td><td>$cn$</td><td>$1 \cdot cn = cn$</td></tr>
+        <tr><td>$1$</td><td>$4^1 = 4$</td><td>$n/4$</td><td>$c(n/4)$</td><td>$4 \cdot c(n/4) = cn$</td></tr>
+        <tr><td>$2$</td><td>$4^2 = 16$</td><td>$n/16$</td><td>$c(n/16)$</td><td>$16 \cdot c(n/16) = cn$</td></tr>
+        <tr><td>$i$</td><td>$4^i$</td><td>$n/4^i$</td><td>$c(n/4^i)$</td><td>$4^i \cdot c(n/4^i) = cn$</td></tr>
+        <tr><td>$h = \log_4 n$ (Leaves)</td><td>$4^{\log_4 n} = n$</td><td>$1$</td><td>$T(1) = c_0$</td><td>$n \cdot c_0 = c_0 n$</td></tr>
+      </tbody>
+    </table>
+
+    <p>
+      Summing all $\log_4 n$ internal levels plus the leaf level yields:
+      $$T(n) = \sum_{i=0}^{\log_4 n - 1} cn + c_0 n = c\,n\log_4 n + c_0 n = \Theta(n \log n).$$
+      In contrast, the SAT recursion tree has geometrically increasing level costs $4^i c_1$, summing to $\sum_{i=0}^{\log_4 n - 1} 4^i c_1 + c_0 n = \frac{c_1}{3}(n - 1) + c_0 n = \Theta(n)$.
+    </p>
+
+    <!-- SECTION 6 -->
+    <h2>6. Space Complexity Analysis</h2>
+    <ul>
+      <li><strong>Image Buffers:</strong> Input and rendered RGBA arrays occupy $4n$ bytes $= \Theta(n)$.</li>
+      <li><strong>Quadtree Node Storage:</strong> $M = (4L-1)/3$ nodes $\implies \Theta(n)$ worst case ($\tau = 0$) and $\Theta(L)$ adaptive compressed storage ($L \ll n$).</li>
+      <li><strong>Recursion Call Stack:</strong> Depth-first recursion holds at most one active frame per level: $S_{\text{stack}}(n) = \log_4 n + 1 = O(\log n)$.</li>
+      <li><strong>SAT Auxiliary Memory Trade-Off:</strong> Six $(N+1)^2$ integral arrays ($3 \times \text{Uint32} + 3 \times \text{Float64}$) consume $\approx 36n$ bytes ($\Theta(n)$), trading linear memory for $O(1)$ quadrant variance queries.</li>
+    </ul>
+
+    <!-- SECTION 7 -->
+    <h2>7. Experimental Verification</h2>
+    <table>
+      <caption>Table 3: Worst-case ($\tau = 0$) benchmark in <code>QuadStudio</code> verifying exact theoretical node and operation counts.</caption>
+      <thead>
+        <tr>
+          <th>Grid ($N \times N$)</th>
+          <th class="num">Pixels ($n$)</th>
+          <th class="num">Depth ($\log_4 n$)</th>
+          <th class="num">Nodes $\frac{4n-1}{3}$</th>
+          <th class="num">Std Ops $n(\log_4 n+1)$</th>
+          <th class="num">SAT Ops $\frac{7n-1}{3}$</th>
+          <th class="num">Op Ratio</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>$16 \times 16$</td><td class="num">256</td><td class="num">4</td><td class="num">341</td><td class="num">1,280</td><td class="num">597</td><td class="num">2.14&times;</td></tr>
+        <tr><td>$32 \times 32$</td><td class="num">1,024</td><td class="num">5</td><td class="num">1,365</td><td class="num">6,144</td><td class="num">2,389</td><td class="num">2.57&times;</td></tr>
+        <tr><td>$64 \times 64$</td><td class="num">4,096</td><td class="num">6</td><td class="num">5,461</td><td class="num">28,672</td><td class="num">9,557</td><td class="num">3.00&times;</td></tr>
+        <tr><td>$128 \times 128$</td><td class="num">16,384</td><td class="num">7</td><td class="num">21,845</td><td class="num">131,072</td><td class="num">38,229</td><td class="num">3.43&times;</td></tr>
+        <tr><td>$256 \times 256$</td><td class="num">65,536</td><td class="num">8</td><td class="num">87,381</td><td class="num">589,824</td><td class="num">152,917</td><td class="num">3.86&times;</td></tr>
+        <tr><td>$512 \times 512$</td><td class="num">262,144</td><td class="num">9</td><td class="num">349,525</td><td class="num">2,621,440</td><td class="num">611,669</td><td class="num">4.29&times;</td></tr>
+      </tbody>
+    </table>
+
+    <figure>
+      <img src="figures/fig3_complexity_comparison.png" alt="Empirical complexity comparison chart" />
+      <figcaption><strong>Figure 4:</strong> Empirical validation of worst-case operation growth. Left: total operations confirm $\Theta(n \log n)$ vs. $\Theta(n)$ ($4.29\times$ reduction at $512 \times 512$). Right: normalized work per pixel $T(n)/n$ grows linearly as $\log_4 n + 1$ for Standard and stays constant at $7/3$ for SAT.</figcaption>
+    </figure>
+
+    <figure>
+      <img src="figures/fig4_rate_distortion.png" alt="Rate distortion curve" />
+      <figcaption><strong>Figure 5:</strong> Rate–distortion curve and leaf pruning behavior on <em>Alpine Dusk</em> ($512 \times 512$).</figcaption>
+    </figure>
+
+    <!-- SECTION 8 -->
+    <h2>8. Conclusion &amp; References</h2>
+    <p>
+      Through <strong>QuadStudio</strong> and three independent formal analyses—<strong>Iteration</strong>, <strong>Substitution</strong>, and <strong>Recursion Tree</strong>—we established that direct recursive Region Quadtree compression runs in tight $\Theta(n \log n)$ worst-case time and $\Theta(n)$ space ($O(\log n)$ call stack), while 2D Summed-Area Tables tighten worst-case asymptotic time to $\Theta(n)$ with a classic linear space and cache-bandwidth trade-off.
+    </p>
+    <ol style="font-size: 0.92rem; color: var(--muted);">
+      <li>T. H. Cormen, C. E. Leiserson, R. L. Rivest, and C. Stein, <em>Introduction to Algorithms</em>, 4th ed., MIT Press, 2022.</li>
+      <li>R. A. Finkel and J. L. Bentley, "Quad trees: A data structure for retrieval on composite keys," <em>Acta Informatica</em>, vol. 4, pp. 1–9, 1974.</li>
+      <li>H. Samet, "The quadtree and related hierarchical data structures," <em>ACM Computing Surveys</em>, vol. 16, no. 2, pp. 187–260, 1984.</li>
+      <li>F. C. Crow, "Summed-area tables for texture mapping," <em>ACM SIGGRAPH Computer Graphics</em>, vol. 18, no. 3, pp. 207–212, 1984.</li>
+    </ol>
+  </article>
+</body>
+</html>

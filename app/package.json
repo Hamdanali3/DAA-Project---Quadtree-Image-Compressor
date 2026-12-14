@@ -1,0 +1,9 @@
+{
+  "name": "quadstudio-daa-project",
+  "version": "1.0.0",
+  "description": "QuadStudio — Interactive Quadtree Image Compressor & DAA Complexity Analyzer",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "license": "MIT"
+}

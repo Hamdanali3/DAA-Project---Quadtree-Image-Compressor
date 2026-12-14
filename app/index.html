@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuadStudio — Quadtree Image Compressor &amp; DAA Complexity Analyzer</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <span></span><span></span><span></span><span></span>
+        </div>
+        <div class="brand-text">
+          <h1>QuadStudio</h1>
+          <p>Quadtree Image Compressor &amp; DAA Complexity Analyzer</p>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" role="tablist" aria-label="Workspace Views">
+        <button class="nav-tab active" data-tab="compressor" role="tab" aria-selected="true">Compressor Studio</button>
+        <button class="nav-tab" data-tab="inspector" role="tab" aria-selected="false">Quadtree &amp; Recursion Tree</button>
+        <button class="nav-tab" data-tab="benchmark" role="tab" aria-selected="false">Complexity Benchmark</button>
+      </nav>
+
+      <div id="modeComplexityPill" class="complexity-pill">
+        T(n) = 4T(n/4) + cn &rArr; &Theta;(n log n)
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- TAB 1: COMPRESSOR STUDIO -->
+    <section id="tab-compressor" class="tab-panel active">
+      <div class="studio-grid">
+        <!-- Control Rail -->
+        <aside class="card">
+          <div class="card-header">
+            <h2>Compression Controls</h2>
+            <span id="activeSourceTag" class="chip">512&times;512</span>
+          </div>
+          <div class="card-body">
+            <!-- Image Source -->
+            <div class="control-section">
+              <div class="section-label">
+                <span>1. Image Input</span>
+                <span class="mono">n = N&sup2;</span>
+              </div>
+              <div id="presetGrid" class="preset-grid"></div>
+              <div id="uploadZone" class="upload-zone" tabindex="0" role="button" aria-label="Upload an image or .qtree file">
+                Drop <strong>PNG / JPG / .qtree</strong> or click to browse
+                <input type="file" id="fileInput" accept="image/*,.qtree" hidden />
+              </div>
+            </div>
+
+            <!-- Grid Resolution & Algorithm -->
+            <div class="control-section">
+              <div class="section-label">
+                <span>2. Resolution &amp; Algorithm</span>
+              </div>
+              <div class="segmented" style="margin-bottom: 0.65rem;">
+                <button class="seg-btn" data-res="256">256&times;256 (4<sup>8</sup>)</button>
+                <button class="seg-btn active" data-res="512">512&times;512 (4<sup>9</sup>)</button>
+              </div>
+              <div class="segmented">
+                <button class="seg-btn active" data-mode="standard" title="Direct pixel scan at each quadrant: T(n) = 4T(n/4) + cn">Standard &Theta;(n log n)</button>
+                <button class="seg-btn" data-mode="sat" title="2D Prefix-Sum Summed-Area Table: T(n) = 4T(n/4) + c">Prefix-Sum &Theta;(n)</button>
+              </div>
+            </div>
+
+            <!-- Compression Parameters -->
+            <div class="control-section">
+              <div class="section-label">
+                <span>3. Subdivision Parameters</span>
+              </div>
+              <div class="slider-group">
+                <div class="slider-head">
+                  <label for="thresholdSlider">Error Threshold (&tau; RMSE)</label>
+                  <span id="thresholdVal" class="slider-val">18</span>
+                </div>
+                <input type="range" id="thresholdSlider" min="0" max="80" step="1" value="18" />
+                <div class="slider-hint">
+                  <span>0 (Lossless / Worst-Case)</span>
+                  <span>80 (High Compression)</span>
+                </div>
+              </div>
+
+              <div class="slider-group">
+                <div class="slider-head">
+                  <label for="depthSlider">Max Tree Depth (D<sub>max</sub>)</label>
+                  <span id="depthVal" class="slider-val">9</span>
+                </div>
+                <input type="range" id="depthSlider" min="1" max="9" step="1" value="9" />
+                <div class="slider-hint">
+                  <span>1 (4 blocks)</span>
+                  <span id="depthMaxHint">9 (1&times;1 px)</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Visualization Toggles -->
+            <div class="control-section">
+              <div class="section-label">
+                <span>4. Visualization</span>
+              </div>
+              <label class="toggle-row">
+                <span>Overlay Quadtree Grid</span>
+                <input type="checkbox" id="gridToggle" checked />
+              </label>
+              <label class="toggle-row">
+                <span>Before / After Split Wipe</span>
+                <input type="checkbox" id="wipeToggle" checked />
+              </label>
+              <button id="animateBtn" class="btn btn-primary btn-full" style="margin-top: 0.55rem;">
+                &#9654; Animate Level-by-Level Build
+              </button>
+            </div>
+
+            <!-- Export -->
+            <div class="control-section">
+              <div class="section-label">
+                <span>5. Export Compressed Output</span>
+              </div>
+              <div class="btn-row">
+                <button id="exportPngBtn" class="btn">Save PNG</button>
+                <button id="exportQtreeBtn" class="btn">Export .qtree</button>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Visual Viewport & KPIs -->
+        <div class="stage-column">
+          <div class="card">
+            <div class="card-header stage-toolbar">
+              <h2 id="stageTitle">Alpine Dusk &mdash; Adaptive Quadtree Compression</h2>
+              <div class="stage-badges">
+                <span id="animDepthBadge" class="chip" style="display: none;">Animating Depth: 0</span>
+                <span id="psnrBadge" class="chip chip-emerald">PSNR: -- dB</span>
+                <span id="sizeBadge" class="chip">.qtree: -- KB</span>
+              </div>
+            </div>
+            <div class="viewport-wrap">
+              <div id="canvasFrame" class="canvas-frame">
+                <canvas id="compCanvas" width="512" height="512"></canvas>
+                <canvas id="origCanvas" width="512" height="512"></canvas>
+                <canvas id="overlayCanvas" width="512" height="512"></canvas>
+                <div id="labelLeft" class="canvas-label left">Original</div>
+                <div id="labelRight" class="canvas-label right">Quadtree Compressed</div>
+                <div id="wipeDivider" class="wipe-divider" style="left: 42%;">
+                  <div class="wipe-handle">&harr;</div>
+                </div>
+              </div>
+
+              <div id="hoverHud" class="hover-hud">
+                <span>Hover over the image to inspect any leaf quadrant's coordinates, depth, variance, and mean RGB.</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Metrics Strip -->
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label">Compression Ratio</div>
+              <div id="kpiRatio" class="kpi-value emerald">--&times;</div>
+              <div id="kpiSavings" class="kpi-sub">--% smaller than raw</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Leaf Quadrants (L)</div>
+              <div id="kpiLeaves" class="kpi-value accent">--</div>
+              <div id="kpiPixels" class="kpi-sub">vs -- raw pixels</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Total Tree Nodes</div>
+              <div id="kpiNodes" class="kpi-value">--</div>
+              <div id="kpiMaxNodes" class="kpi-sub">max (4n&minus;1)/3 = --</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Image Quality (PSNR)</div>
+              <div id="kpiPsnr" class="kpi-value">-- dB</div>
+              <div id="kpiMse" class="kpi-sub">MSE: --</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Build Runtime &amp; Ops</div>
+              <div id="kpiTime" class="kpi-value">-- ms</div>
+              <div id="kpiOps" class="kpi-sub">-- operations</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: QUADTREE & RECURSION TREE INSPECTOR -->
+    <section id="tab-inspector" class="tab-panel">
+      <div class="formula-banner">
+        <div class="formula-item">
+          <div class="f-title">Active Recurrence Relation</div>
+          <div id="inspRecurrence" class="f-eq">T(n) = 4T(n/4) + c&middot;n, T(1) = c&#8320;</div>
+        </div>
+        <div class="formula-item">
+          <div class="f-title">Tight Asymptotic Time</div>
+          <div id="inspTimeBound" class="f-eq">&Theta;(n log&#8324; n) = &Theta;(n log n)</div>
+        </div>
+        <div class="formula-item">
+          <div class="f-title">Space Complexity</div>
+          <div id="inspSpaceBound" class="f-eq">&Theta;(n) worst-case nodes &middot; O(log&#8324; n) call stack</div>
+        </div>
+        <div class="formula-item">
+          <div class="f-title">Observed Operations</div>
+          <div id="inspObsOps" class="f-eq">-- ops</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom: 1.25rem;">
+        <div class="card-header">
+          <h2>Live 4-ary Quadtree Topology (Top 4 Recursion Levels: d = 0..3)</h2>
+          <div class="legend-inline">
+            <span><span class="legend-dot" style="background: #2563EB;"></span>Internal (Splits into 4)</span>
+            <span><span class="legend-dot" style="background: #059669;"></span>Leaf (Homogeneous Color)</span>
+          </div>
+        </div>
+        <div class="card-body" style="padding: 0.75rem;">
+          <canvas id="treeCanvas" class="canvas-full" height="310"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Level-by-Level Recursion Tree Cost Breakdown</h2>
+          <span class="chip">Observed Work vs. Theoretical Worst-Case Tree</span>
+        </div>
+        <div style="overflow-x: auto;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Recursion Level (i)</th>
+                <th>Quadrant Size</th>
+                <th>Active Nodes / Max 4<sup>i</sup></th>
+                <th>Leaves / Internal</th>
+                <th>Observed Ops</th>
+                <th>Worst-Case Level Cost</th>
+              </tr>
+            </thead>
+            <tbody id="levelTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: EMPIRICAL COMPLEXITY BENCHMARK -->
+    <section id="tab-benchmark" class="tab-panel">
+      <div class="card" style="margin-bottom: 1.25rem;">
+        <div class="card-header">
+          <div>
+            <h2>Empirical Complexity Verification (Worst-Case &tau; = 0, Full Tree Depth)</h2>
+          </div>
+          <div style="display: flex; align-items: center; gap: 0.75rem;">
+            <span id="benchStatus" class="status-banner">Ready to profile N = 16 .. 512</span>
+            <button id="runBenchBtn" class="btn btn-primary">Run Worst-Case Benchmark</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="two-col">
+            <div>
+              <h3 style="font-size: 0.85rem; margin-bottom: 0.5rem; color: var(--ink-secondary);">
+                Measured Execution Time (ms) vs. Pixel Count n = N&sup2;
+              </h3>
+              <canvas id="benchTimeCanvas" class="canvas-full" height="270"></canvas>
+            </div>
+            <div>
+              <h3 style="font-size: 0.85rem; margin-bottom: 0.5rem; color: var(--ink-secondary);">
+                Exact Operation Count vs. Pixel Count n = N&sup2;
+              </h3>
+              <canvas id="benchOpsCanvas" class="canvas-full" height="270"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Measured Worst-Case Growth Table (&tau; = 0)</h2>
+          <span class="chip">Compares T(n) = 4T(n/4) + cn vs. T<sub>opt</sub>(n) = 4T<sub>opt</sub>(n/4) + c</span>
+        </div>
+        <div style="overflow-x: auto;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Grid (N&times;N)</th>
+                <th>Pixels n = N&sup2;</th>
+                <th>Depth log&#8324; n</th>
+                <th>Total Nodes (4n&minus;1)/3</th>
+                <th>Standard Ops (n log&#8324; n + n)</th>
+                <th>SAT Ops ((7n&minus;1)/3)</th>
+                <th>Standard Time</th>
+                <th>SAT Time</th>
+                <th>Speedup</th>
+              </tr>
+            </thead>
+            <tbody id="benchTableBody">
+              <tr>
+                <td colspan="9" class="muted" style="text-align: center; padding: 1.5rem;">
+                  Click <strong>Run Worst-Case Benchmark</strong> above to run live measurements across 6 problem sizes.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
